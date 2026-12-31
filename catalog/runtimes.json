@@ -1,0 +1,61 @@
+[
+  {
+    "id": "vcpp-2015-2022-x64",
+    "name": "Visual C++ 2015–2022 (x64)",
+    "summary": "Thư viện nền tảng bắt buộc cho rất nhiều phần mềm và trò chơi 64-bit.",
+    "category": "Thư viện hệ thống",
+    "wingetId": "Microsoft.VCRedist.2015+.x64"
+  },
+  {
+    "id": "vcpp-2015-2022-x86",
+    "name": "Visual C++ 2015–2022 (x86)",
+    "summary": "Thư viện tương thích cho các ứng dụng và trò chơi 32-bit phổ biến.",
+    "category": "Thư viện hệ thống",
+    "wingetId": "Microsoft.VCRedist.2015+.x86"
+  },
+  {
+    "id": "dotnet-desktop-8",
+    "name": ".NET Desktop Runtime 8",
+    "summary": "Môi trường chạy cần thiết cho các ứng dụng desktop hiện đại trên Windows.",
+    "category": "Thư viện hệ thống",
+    "wingetId": "Microsoft.DotNet.DesktopRuntime.8"
+  },
+  {
+    "id": "directx-runtime",
+    "name": "DirectX End-User Runtime",
+    "summary": "Bổ sung các thành phần đồ họa DirectX cũ để mở game và ứng dụng đời trước.",
+    "category": "Thư viện hệ thống",
+    "wingetId": "Microsoft.DirectX"
+  },
+  {
+    "id": "webview2-runtime",
+    "name": "Microsoft Edge WebView2",
+    "summary": "Thành phần hiển thị giao diện web nhúng cho nhiều ứng dụng Windows mới.",
+    "category": "Thư viện hệ thống",
+    "wingetId": "Microsoft.EdgeWebView2Runtime"
+  },
+  {
+    "id": "driver-nvidia",
+    "name": "Trình điều khiển đồ họa NVIDIA",
+    "summary": "Trang tải chính thức cho card đồ họa GeForce và dòng máy trạm NVIDIA.",
+    "category": "Hỗ trợ driver",
+    "vendor": "nvidia",
+    "officialUrl": "https://www.nvidia.com/Download/index.aspx"
+  },
+  {
+    "id": "driver-amd",
+    "name": "Trình điều khiển AMD Radeon & Chipset",
+    "summary": "Công cụ tự động nhận diện và cập nhật driver đồ họa, chipset AMD.",
+    "category": "Hỗ trợ driver",
+    "vendor": "amd",
+    "officialUrl": "https://www.amd.com/en/support/download/drivers.html"
+  },
+  {
+    "id": "driver-intel",
+    "name": "Trình điều khiển Intel Graphics & Wi-Fi",
+    "summary": "Trợ lý cập nhật chính thức cho đồ họa, chipset và kết nối mạng Intel.",
+    "category": "Hỗ trợ driver",
+    "vendor": "intel",
+    "officialUrl": "https://www.intel.com/content/www/us/en/support/detect.html"
+  }
+]

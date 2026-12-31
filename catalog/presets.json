@@ -1,0 +1,117 @@
+[
+  {
+    "id": "preset-office",
+    "name": "Văn phòng",
+    "summary": "Thiết lập gọn nhẹ cho làm việc tài liệu, duyệt web và học tập hằng ngày.",
+    "appIds": [
+      "google-chrome",
+      "libreoffice",
+      "notepad-plus-plus",
+      "sumatra-pdf",
+      "7zip",
+      "everything",
+      "evkey",
+      "zalo"
+    ],
+    "tweakIds": [
+      "remove-bing-news",
+      "remove-bing-weather",
+      "disable-advertising-id",
+      "show-file-extensions",
+      "disable-taskbar-widgets"
+    ],
+    "runtimeIds": [
+      "vcpp-2015-2022-x64",
+      "vcpp-2015-2022-x86",
+      "dotnet-desktop-8"
+    ]
+  },
+  {
+    "id": "preset-dev",
+    "name": "Lập trình viên",
+    "summary": "Môi trường lập trình sẵn sàng với trình soạn code, Git, runtime và giao diện gọn.",
+    "appIds": [
+      "mozilla-firefox",
+      "vscode",
+      "git",
+      "nodejs-lts",
+      "python-312",
+      "windows-terminal",
+      "7zip",
+      "everything",
+      "powertoys",
+      "evkey",
+      "telegram"
+    ],
+    "tweakIds": [
+      "disable-advertising-id",
+      "disable-bing-search",
+      "show-file-extensions",
+      "show-hidden-files",
+      "classic-context-menu",
+      "disable-menu-delay"
+    ],
+    "runtimeIds": [
+      "vcpp-2015-2022-x64",
+      "vcpp-2015-2022-x86",
+      "dotnet-desktop-8",
+      "webview2-runtime"
+    ]
+  },
+  {
+    "id": "preset-gaming",
+    "name": "Giải trí & Gaming",
+    "summary": "Sẵn sàng chơi game, xem phim, giao tiếp và quay màn hình mượt mà.",
+    "appIds": [
+      "google-chrome",
+      "discord",
+      "steam",
+      "epic-games",
+      "spotify",
+      "vlc",
+      "obs-studio",
+      "7zip",
+      "evkey",
+      "cloudflare-warp"
+    ],
+    "tweakIds": [
+      "remove-bing-news",
+      "remove-bing-weather",
+      "remove-clipchamp",
+      "disable-advertising-id",
+      "disable-mouse-accel",
+      "power-high-performance"
+    ],
+    "runtimeIds": [
+      "vcpp-2015-2022-x64",
+      "vcpp-2015-2022-x86",
+      "dotnet-desktop-8",
+      "directx-runtime"
+    ]
+  },
+  {
+    "id": "preset-minimal",
+    "name": "Tối giản",
+    "summary": "Chỉ cài công cụ thiết yếu nhất và dọn gọn trải nghiệm Windows mặc định.",
+    "appIds": [
+      "brave-browser",
+      "7zip",
+      "notepad-plus-plus",
+      "sumatra-pdf",
+      "vlc"
+    ],
+    "tweakIds": [
+      "remove-bing-news",
+      "remove-bing-weather",
+      "remove-clipchamp",
+      "disable-advertising-id",
+      "disable-bing-search",
+      "show-file-extensions",
+      "disable-taskbar-widgets",
+      "disable-menu-delay"
+    ],
+    "runtimeIds": [
+      "vcpp-2015-2022-x64"
+    ]
+  }
+]

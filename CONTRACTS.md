@@ -1,0 +1,327 @@
+# WinKit IPC Contracts
+
+Shared contract between the Rust backend (`src-tauri/src/`) and TypeScript frontend (`src/`).
+All JSON fields use `camelCase`. All errors returned from Tauri commands are `String` messages written in concise Vietnamese suitable for displaying to the user.
+
+## Module Ownership
+
+- `@scaffold`: `package.json`, `vite.config.ts`, `tsconfig*.json`, `index.html`, `config.json`, `catalog/*.json`, `CONTRACTS.md`, `README.md`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/build.rs`, `src-tauri/capabilities/default.json`, `src-tauri/icons/*`, `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/models/*`, `src/vite-env.d.ts`
+- `@backend-core`:
+  - `src-tauri/src/services/mod.rs` (exports ALL services below)
+  - `src-tauri/src/services/config_service.rs`
+  - `src-tauri/src/services/catalog_service.rs`
+  - `src-tauri/src/services/preflight_service.rs`
+  - `src-tauri/src/services/restore_point_service.rs`
+  - `src-tauri/src/services/snapshot_store.rs`
+  - `src-tauri/src/services/preset_service.rs`
+  - `src-tauri/src/commands/mod.rs` (exports ALL command modules below)
+  - `src-tauri/src/commands/preflight_cmd.rs`
+  - `src-tauri/src/commands/catalog_cmd.rs`
+  - `src-tauri/src/commands/history_cmd.rs`
+  - `src-tauri/src/commands/preset_cmd.rs`
+- `@backend-ops`:
+  - `src-tauri/src/services/job_emitter.rs`
+  - `src-tauri/src/services/winget_service.rs`
+  - `src-tauri/src/services/registry_service.rs`
+  - `src-tauri/src/services/tweak_service.rs`
+  - `src-tauri/src/services/hardware_service.rs`
+  - `src-tauri/src/services/tools_service.rs`
+  - `src-tauri/src/commands/apps_cmd.rs`
+  - `src-tauri/src/commands/tweaks_cmd.rs`
+  - `src-tauri/src/commands/runtimes_cmd.rs`
+  - `src-tauri/src/commands/tools_cmd.rs`
+- `@frontend-ui`: everything else under `src/`
+
+## Required `mod.rs` Exports (for `lib.rs` compatibility)
+
+`src-tauri/src/services/mod.rs` MUST declare:
+```rust
+pub mod catalog_service;
+pub mod config_service;
+pub mod hardware_service;
+pub mod job_emitter;
+pub mod preflight_service;
+pub mod preset_service;
+pub mod registry_service;
+pub mod restore_point_service;
+pub mod snapshot_store;
+pub mod tools_service;
+pub mod tweak_service;
+pub mod winget_service;
+```
+
+`src-tauri/src/commands/mod.rs` MUST declare:
+```rust
+pub mod apps_cmd;
+pub mod catalog_cmd;
+pub mod history_cmd;
+pub mod preflight_cmd;
+pub mod preset_cmd;
+pub mod runtimes_cmd;
+pub mod tools_cmd;
+pub mod tweaks_cmd;
+```
+
+## Required Rust Command Signatures (`lib.rs` registers these exact names)
+
+Note: Tauri v2 automatically converts Rust `snake_case` argument names to `camelCase` on the JS side during `invoke(cmd, args)`. Always pass `camelCase` keys from TypeScript as listed below.
+
+| Command Name | Module | JS `invoke` Args | Rust Return Type |
+|---|---|---|---|
+| `get_config` | `commands::preflight_cmd` | `{}` | `Result<AppConfig, String>` |
+| `check_preflight` | `commands::preflight_cmd` | `{}` | `Result<PreflightReport, String>` |
+| `install_winget` | `commands::preflight_cmd` | `{}` | `Result<ActionResult, String>` |
+| `fetch_catalog` | `commands::catalog_cmd` | `{}` | `Result<CatalogBundle, String>` |
+| `get_installed_apps_status` | `commands::apps_cmd` | `{ appIds: string[] }` (optional; pass `apps: AppItem[]`) -> **Use `{ apps: AppItem[] }`** | `Result<Record<string, boolean>, String>` |
+| `run_app_installs` | `commands::apps_cmd` | `{ apps: AppItem[] }` | `Result<JobBatchResult, String>` |
+| `get_tweak_states` | `commands::tweaks_cmd` | `{ tweaks: TweakItem[] }` | `Result<Record<string, boolean>, String>` |
+| `run_tweaks` | `commands::tweaks_cmd` | `{ tweaks: TweakItem[], createRestorePoint: boolean }` | `Result<JobBatchResult, String>` |
+| `revert_tweak` | `commands::tweaks_cmd` | `{ tweak: TweakItem }` | `Result<ActionResult, String>` |
+| `get_detected_hardware` | `commands::runtimes_cmd` | `{}` | `Result<HardwareInfo, String>` |
+| `run_runtimes` | `commands::runtimes_cmd` | `{ runtimes: RuntimeItem[] }` | `Result<JobBatchResult, String>` |
+| `run_tool` | `commands::tools_cmd` | `{ tool: ToolItem, targetPath?: string }` | `Result<ToolResult, String>` |
+| `get_history` | `commands::history_cmd` | `{}` | `Result<HistoryEntry[], String>` |
+| `create_restore_point` | `commands::history_cmd` | `{ description?: string }` | `Result<ActionResult, String>` |
+| `export_preset` | `commands::preset_cmd` | `{ preset: PresetItem, outputPath?: string }` | `Result<ActionResult, String>` |
+| `import_preset` | `commands::preset_cmd` | `{ rawJson?: string, filePath?: string }` | `Result<PresetItem, String>` |
+
+Exact Rust parameter names matching the JS `camelCase` args above:
+- `get_config()`
+- `check_preflight()`
+- `install_winget(app: tauri::AppHandle)`
+- `fetch_catalog()`
+- `get_installed_apps_status(apps: Vec<AppItem>)`
+- `run_app_installs(app: tauri::AppHandle, apps: Vec<AppItem>)`
+- `get_tweak_states(tweaks: Vec<TweakItem>)`
+- `run_tweaks(app: tauri::AppHandle, tweaks: Vec<TweakItem>, create_restore_point: bool)`
+- `revert_tweak(app: tauri::AppHandle, tweak: TweakItem)`
+- `get_detected_hardware()`
+- `run_runtimes(app: tauri::AppHandle, runtimes: Vec<RuntimeItem>)`
+- `run_tool(app: tauri::AppHandle, tool: ToolItem, target_path: Option<String>)`
+- `get_history()`
+- `create_restore_point(description: Option<String>)`
+- `export_preset(preset: PresetItem, output_path: Option<String>)`
+- `import_preset(raw_json: Option<String>, file_path: Option<String>)`
+
+## Event Contract
+
+- Event name: `"job-progress"`
+- Rust struct: `models::job::JobProgressEvent`
+- TypeScript payload:
+```ts
+export type JobKind = "app" | "tweak" | "runtime" | "tool" | "restore" | "winget";
+export type JobStatus = "pending" | "running" | "success" | "warning" | "error" | "reverted";
+
+export interface JobProgressEvent {
+  jobId: string;
+  itemId: string;
+  itemName: string;
+  kind: JobKind;
+  status: JobStatus;
+  percent: number; // 0..100
+  message: string;
+  error?: string;
+}
+```
+
+## Shared Data Shapes (matches `src-tauri/src/models/*`)
+
+### `AppConfig`
+```ts
+{
+  appName: string;
+  version: string;
+  catalogBaseUrl: string;
+  catalogTimeoutSeconds: number;
+  configSource?: string;
+}
+```
+
+### `PreflightReport`
+```ts
+{
+  osSupported: boolean;
+  osName: string;
+  osVersion: string;
+  osBuild: number;
+  isAdmin: boolean;
+  wingetInstalled: boolean;
+  wingetVersion?: string;
+  catalogReachable: boolean;
+  catalogUrl: string;
+  catalogError?: string;
+  ready: boolean;
+}
+```
+
+### `CatalogBundle`
+```ts
+{
+  manifest: {
+    version: string;
+    updatedAt: string;
+    files: Record<string, string>;
+  };
+  apps: AppItem[];
+  tweaks: TweakItem[];
+  runtimes: RuntimeItem[];
+  tools: ToolItem[];
+  presets: PresetItem[];
+  fetchedAt: string;
+}
+```
+
+### `AppItem`
+```ts
+{
+  id: string;
+  name: string;
+  summary: string;
+  category: string;
+  wingetId: string;
+  downloadUrl?: string;
+  silentArgs?: string;
+}
+```
+
+### `TweakItem`
+NOTE: Frontend MUST NEVER render `target`, `applyValue`, `defaultValue`, or `kind` to end users. Display ONLY `name`, `summary`, `category`, `risk`, `rebootRequired`.
+```ts
+{
+  id: string;
+  name: string;
+  summary: string;
+  category: string;
+  risk: "safe" | "advanced" | "caution";
+  kind: "registry" | "appx" | "power_plan" | "service";
+  target: string;
+  applyValue: string;
+  defaultValue: string;
+  rebootRequired: boolean;
+}
+```
+
+### `RuntimeItem`
+```ts
+{
+  id: string;
+  name: string;
+  summary: string;
+  category: string;
+  wingetId?: string;
+  downloadUrl?: string;
+  silentArgs?: string;
+  vendor?: "nvidia" | "amd" | "intel" | string;
+  officialUrl?: string;
+}
+```
+
+### `ToolItem`
+```ts
+{
+  id: string;
+  name: string;
+  summary: string;
+  category: string;
+  action: "clean_temp" | "system_info" | "repair_windows_update" | "reset_network" | "backup_drivers" | "restore_drivers";
+  risk: "safe" | "advanced" | "caution";
+}
+```
+
+### `PresetItem`
+```ts
+{
+  id: string;
+  name: string;
+  summary: string;
+  appIds: string[];
+  tweakIds: string[];
+  runtimeIds: string[];
+}
+```
+
+### `HardwareInfo`
+```ts
+{
+  cpuName: string;
+  ramTotalGb: number;
+  osName: string;
+  osBuild: number;
+  motherboard: string;
+  diskSummary: string;
+  diskFreeGb: number;
+  diskTotalGb: number;
+  gpus: {
+    name: string;
+    vendor: string;
+    driverVersion?: string;
+  }[];
+  matchedDriverVendors: string[];
+}
+```
+
+### `HistoryEntry`
+```ts
+{
+  id: string;
+  timestamp: string;
+  kind: JobKind;
+  itemId: string;
+  itemName: string;
+  status: JobStatus;
+  message: string;
+  canRevert: boolean;
+  reverted: boolean;
+  technicalDetail?: string;
+}
+```
+
+### `ActionResult` / `JobBatchResult` / `ToolResult`
+```ts
+export interface ActionResult {
+  success: boolean;
+  message: string;
+  detail?: string;
+  path?: string;
+}
+
+export interface JobItemResult {
+  itemId: string;
+  itemName: string;
+  status: JobStatus;
+  message: string;
+  error?: string;
+}
+
+export interface JobBatchResult {
+  jobId: string;
+  succeeded: number;
+  failed: number;
+  warnings: number;
+  results: JobItemResult[];
+  restorePointCreated?: boolean;
+  restorePointMessage?: string;
+}
+
+export interface ToolResult {
+  success: boolean;
+  message: string;
+  freedBytes?: number;
+  outputPath?: string;
+  details: { label: string; value: string }[];
+}
+```
+
+## Snapshot Storage Format (for `@backend-core` <-> `@backend-ops`)
+
+`TweakSnapshot` (in `src-tauri/src/models/history.rs`) stores the pre-change state for rollback:
+- `tweak_id: String`
+- `item_name: String`
+- `kind: TweakKind`
+- `target: String`
+- `existed: bool`
+- `previous_type: Option<String>` (e.g., `"REG_DWORD"`, `"REG_SZ"`)
+- `previous_value: Option<String>`
+- `captured_at: String`
+
+Persisted in `%LOCALAPPDATA%\WinKit\snapshots.json` and `%LOCALAPPDATA%\WinKit\history.json` via atomic write (temp file + rename).

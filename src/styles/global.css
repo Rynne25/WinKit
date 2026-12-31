@@ -1,0 +1,360 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: transparent;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--selection-bg);
+    color: var(--text-primary);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ring);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    text-wrap: balance;
+    color: var(--text-primary);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* App Shell — deep Acrylic / frosted glass container with smoky monochrome light pools */
+.winkit-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background: var(--mica-fallback-bg);
+  color: var(--text-primary);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Layered ambient monochrome glow orbs behind the glass for refraction depth */
+.winkit-shell::before,
+.winkit-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.winkit-shell::before {
+  background:
+    radial-gradient(560px circle at 16% 18%, var(--ambient-orb-1), transparent 68%),
+    radial-gradient(640px circle at 84% 12%, var(--ambient-orb-3), transparent 70%);
+}
+
+.winkit-shell::after {
+  background:
+    radial-gradient(680px circle at 76% 86%, var(--ambient-orb-2), transparent 68%),
+    radial-gradient(460px circle at 24% 82%, var(--ambient-orb-3), transparent 72%);
+}
+
+.winkit-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+.winkit-shell--native {
+  background: var(--mica-base);
+}
+
+.winkit-shell--native::before,
+.winkit-shell--native::after {
+  opacity: 0.72;
+}
+
+@media (max-width: 1020px) {
+  .winkit-sidebar {
+    width: 212px;
+  }
+
+  .winkit-main {
+    padding: 20px 20px 92px;
+  }
+}
+
+.winkit-titlebar {
+  height: var(--titlebar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  background: var(--titlebar-bg);
+  backdrop-filter: var(--glass-blur-chrome);
+  -webkit-backdrop-filter: var(--glass-blur-chrome);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 var(--border-specular);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 40;
+}
+
+.winkit-titlebar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.winkit-titlebar-btn:active {
+  background: var(--surface-subtle-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .winkit-titlebar-btn:hover {
+    background: var(--surface-subtle-hover);
+    color: var(--text-primary);
+  }
+
+  .winkit-titlebar-btn--close:hover {
+    background: #c42b1c;
+    color: #ffffff;
+  }
+}
+
+.winkit-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.winkit-sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  background: var(--sidebar-bg);
+  backdrop-filter: var(--glass-blur-chrome);
+  -webkit-backdrop-filter: var(--glass-blur-chrome);
+  border-right: 1px solid var(--border-subtle);
+  box-shadow: inset -1px 0 0 var(--border-specular-bottom);
+  overflow-y: auto;
+}
+
+.winkit-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px 28px 96px;
+  scroll-behavior: smooth;
+}
+
+/* Deep Frosted Glass Surfaces */
+.glass-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    var(--shadow-card),
+    inset 0 1px 0 var(--border-specular),
+    inset 0 -1px 0 var(--border-specular-bottom);
+  border-radius: var(--radius-lg);
+  backdrop-filter: var(--glass-blur-card);
+  -webkit-backdrop-filter: var(--glass-blur-card);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-ui) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.glass-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Subtle pointer spotlight sheen driven by --mx / --my CSS custom properties */
+.glass-card--spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spotlight-color),
+    transparent 68%
+  );
+  transition: opacity var(--duration-ui) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-card--spotlight:hover::before {
+    opacity: 1;
+  }
+}
+
+.glass-card--interactive {
+  cursor: pointer;
+}
+
+.glass-card--selected {
+  background: var(--surface-card-active);
+  border-color: var(--border-strong);
+  box-shadow:
+    var(--shadow-card-hover),
+    inset 0 1px 0 var(--border-specular),
+    inset 0 -1px 0 var(--border-specular-bottom);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-card--interactive:hover {
+    background: var(--surface-card-hover);
+    border-color: var(--border-strong);
+    box-shadow:
+      var(--shadow-card-hover),
+      inset 0 1px 0 var(--border-specular),
+      inset 0 -1px 0 var(--border-specular-bottom);
+    transform: translateY(-1px);
+  }
+}
+
+.glass-card--interactive:active {
+  transform: scale(0.985);
+}
+
+.glass-sheet {
+  background: var(--surface-sheet);
+  backdrop-filter: var(--glass-blur-overlay);
+  -webkit-backdrop-filter: var(--glass-blur-overlay);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    var(--shadow-drawer),
+    inset 0 1px 0 var(--border-specular);
+}
+
+.glass-modal {
+  background: var(--surface-elevated);
+  backdrop-filter: var(--glass-blur-overlay);
+  -webkit-backdrop-filter: var(--glass-blur-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow:
+    var(--shadow-elevated),
+    inset 0 1px 0 var(--border-specular),
+    inset 0 -1px 0 var(--border-specular-bottom);
+}
+
+/* Thin monochrome scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .winkit-titlebar,
+  .winkit-sidebar,
+  .glass-card,
+  .glass-sheet,
+  .glass-modal {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .winkit-shell {
+    background: var(--mica-base);
+  }
+
+  .winkit-shell::before,
+  .winkit-shell::after,
+  .glass-card--spotlight::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .glass-card--interactive:hover {
+    transform: none;
+  }
+
+  .glass-card--interactive:active {
+    transform: none;
+  }
+}

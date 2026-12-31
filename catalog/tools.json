@@ -1,0 +1,50 @@
+[
+  {
+    "id": "clean-temp",
+    "name": "Dọn tệp tạm hệ thống",
+    "summary": "Xóa tệp tạm của Windows và người dùng để giải phóng dung lượng ổ đĩa.",
+    "category": "Bảo trì",
+    "action": "clean_temp",
+    "risk": "safe"
+  },
+  {
+    "id": "system-info",
+    "name": "Xem thông tin máy chi tiết",
+    "summary": "Tổng hợp nhanh cấu hình CPU, RAM, ổ đĩa, card đồ họa và phiên bản Windows.",
+    "category": "Chẩn đoán",
+    "action": "system_info",
+    "risk": "safe"
+  },
+  {
+    "id": "repair-windows-update",
+    "name": "Sửa lỗi Windows Update",
+    "summary": "Làm mới hàng đợi cập nhật khi máy bị kẹt tải bản vá hoặc báo lỗi cài đặt.",
+    "category": "Khắc phục sự cố",
+    "action": "repair_windows_update",
+    "risk": "advanced"
+  },
+  {
+    "id": "reset-network",
+    "name": "Đặt lại kết nối mạng",
+    "summary": "Xóa bộ nhớ đệm DNS và làm mới cấu hình mạng để khắc phục lỗi mất kết nối.",
+    "category": "Khắc phục sự cố",
+    "action": "reset_network",
+    "risk": "caution"
+  },
+  {
+    "id": "backup-drivers",
+    "name": "Sao lưu toàn bộ driver",
+    "summary": "Xuất các trình điều khiển hiện có ra thư mục riêng trước khi cài lại máy.",
+    "category": "Driver",
+    "action": "backup_drivers",
+    "risk": "safe"
+  },
+  {
+    "id": "restore-drivers",
+    "name": "Phục hồi driver đã sao lưu",
+    "summary": "Cài đặt lại các trình điều khiển từ bản sao lưu đã tạo trước đó.",
+    "category": "Driver",
+    "action": "restore_drivers",
+    "risk": "advanced"
+  }
+]
