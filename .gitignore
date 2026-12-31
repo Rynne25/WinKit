@@ -16,3 +16,9 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Editor & tool scratch
+*.swp
+*.swo
+*.tmp
+.cache/

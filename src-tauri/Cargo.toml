@@ -7,7 +7,7 @@ edition = "2021"
 
 [lib]
 name = "winkit_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [features]
 default = ["require-admin"]
@@ -35,6 +35,13 @@ windows = { version = "0.58", features = [
   "Win32_System_Threading",
   "Win32_System_SystemInformation",
 ] }
+
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 codegen-units = 1
