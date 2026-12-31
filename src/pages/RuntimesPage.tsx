@@ -70,12 +70,12 @@ export function RuntimesPage({
   const primaryGpu = hardware?.gpus?.[0];
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="w-full max-w-[1680px] mx-auto space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold tracking-tight">Runtime &amp; Driver</h1>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Runtime &amp; Driver</h1>
         <button
           type="button"
-          className="btn-secondary !h-8 !text-[12.5px] shrink-0"
+          className="btn-secondary shrink-0"
           onClick={onRefreshHardware}
           disabled={hardwareLoading}
         >
@@ -100,43 +100,43 @@ export function RuntimesPage({
           {hardwareError}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <GlassCard className="p-3.5 flex items-center gap-3 min-w-0">
-            <span className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-              <Cpu className="h-4 w-4" strokeWidth={1.75} />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch">
+          <GlassCard className="h-full p-4 flex items-center gap-3.5 min-w-0">
+            <span className="h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+              <Cpu className="h-4.5 w-4.5" strokeWidth={1.75} />
             </span>
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-tertiary)]">CPU</div>
-              <div className="text-[13px] font-medium truncate">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[11.5px] text-[var(--text-tertiary)]">CPU</div>
+              <div className="text-[14px] font-semibold truncate">
                 {hardware?.cpuName || (hardwareLoading ? "Đang quét..." : "—")}
               </div>
             </div>
           </GlassCard>
 
-          <GlassCard className="p-3.5 flex items-center gap-3 min-w-0">
-            <span className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-              <Monitor className="h-4 w-4" strokeWidth={1.75} />
+          <GlassCard className="h-full p-4 flex items-center gap-3.5 min-w-0">
+            <span className="h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+              <Monitor className="h-4.5 w-4.5" strokeWidth={1.75} />
             </span>
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-tertiary)]">GPU</div>
-              <div className="text-[13px] font-medium truncate">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[11.5px] text-[var(--text-tertiary)]">GPU</div>
+              <div className="text-[14px] font-semibold truncate">
                 {primaryGpu?.name || (hardwareLoading ? "Đang quét..." : "—")}
               </div>
               {primaryGpu?.driverVersion ? (
-                <div className="text-[10.5px] text-[var(--text-tertiary)] tabular-nums truncate">
+                <div className="text-[11.5px] text-[var(--text-tertiary)] tabular-nums truncate">
                   {primaryGpu.driverVersion}
                 </div>
               ) : null}
             </div>
           </GlassCard>
 
-          <GlassCard className="p-3.5 flex items-center gap-3 min-w-0">
-            <span className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-              <HardDrive className="h-4 w-4" strokeWidth={1.75} />
+          <GlassCard className="h-full p-4 flex items-center gap-3.5 min-w-0">
+            <span className="h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+              <HardDrive className="h-4.5 w-4.5" strokeWidth={1.75} />
             </span>
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-tertiary)]">Bo mạch</div>
-              <div className="text-[13px] font-medium truncate">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[11.5px] text-[var(--text-tertiary)]">Bo mạch</div>
+              <div className="text-[14px] font-semibold truncate">
                 {hardware?.motherboard || (hardwareLoading ? "Đang quét..." : "—")}
               </div>
             </div>
@@ -147,7 +147,7 @@ export function RuntimesPage({
       {/* Installable Runtimes */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">Thư viện nền tảng</h2>
+          <h2 className="text-[15px] font-semibold text-[var(--text-secondary)]">Thư viện nền tảng</h2>
           {selectedItems.length > 0 ? (
             <button
               type="button"
@@ -159,7 +159,7 @@ export function RuntimesPage({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">
           {installableRuntimes.map((item) => {
             const selected = selectedIds.has(item.id);
             return (
@@ -177,12 +177,12 @@ export function RuntimesPage({
                     onToggleSelect(item.id);
                   }
                 }}
-                className="p-3.5 flex items-center justify-between gap-3 select-none"
+                className="h-full p-4 flex items-center justify-between gap-3.5 select-none"
               >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-[13.5px] font-semibold truncate">{item.name}</div>
+                <div className="min-w-0 space-y-1">
+                  <div className="text-[15px] font-semibold truncate">{item.name}</div>
                   <div
-                    className="text-[11.5px] text-[var(--text-secondary)] truncate"
+                    className="text-[12.5px] leading-snug text-[var(--text-secondary)] line-clamp-2"
                     title={item.summary}
                   >
                     {shortPhrase(item.summary)}
@@ -206,28 +206,28 @@ export function RuntimesPage({
       </section>
 
       {/* Matched Driver Links */}
-      <section className="space-y-2.5">
-        <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">Driver chính hãng</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+      <section className="space-y-3">
+        <h2 className="text-[15px] font-semibold text-[var(--text-secondary)]">Driver chính hãng</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">
           {driverHelpers.map((driver) => {
             const matched = driver.vendor ? matchedVendors.has(driver.vendor.toLowerCase()) : false;
             return (
               <GlassCard
                 key={driver.id}
                 selected={matched}
-                className="p-3.5 flex flex-col justify-between gap-3"
+                className="h-full p-4 flex flex-col justify-between gap-3.5"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-[13.5px] font-semibold truncate">
+                    <div className="text-[15px] font-semibold truncate">
                       {driver.vendor ? driver.vendor.toUpperCase() : driver.name}
                     </div>
                     {matched ? (
-                      <StatusBadge tone="success" label="Phù hợp" className="!py-0 !px-1.5 !text-[10.5px]" />
+                      <StatusBadge tone="success" label="Phù hợp" className="!py-0 !px-2 !text-[11px]" />
                     ) : null}
                   </div>
                   <div
-                    className="text-[11.5px] text-[var(--text-secondary)] truncate"
+                    className="text-[12.5px] text-[var(--text-secondary)] line-clamp-2"
                     title={driver.name}
                   >
                     {driver.name}
@@ -239,10 +239,10 @@ export function RuntimesPage({
                     href={driver.officialUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn-secondary !h-8 !text-[12px] w-full no-underline"
+                    className="btn-secondary !h-9 !text-[13px] w-full no-underline"
                   >
                     <span>Trang tải</span>
-                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
                   </a>
                 ) : null}
               </GlassCard>

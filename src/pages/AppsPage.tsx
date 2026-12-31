@@ -14,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import type { AppItem } from "../types/contracts";
+import { AppIcon } from "../components/AppIcon";
 import { GlassCard } from "../components/GlassCard";
 import { SearchBar } from "../components/SearchBar";
 import { StatusBadge } from "../components/StatusBadge";
@@ -44,12 +45,6 @@ const CATEGORY_ICONS: Record<string, typeof Package> = {
 
 function shortPhrase(text: string): string {
   return text.split(/[.,;]/)[0]?.trim() ?? text.trim();
-}
-
-function monogram(name: string): string {
-  const parts = name.replace(/[^\p{L}\p{N}\s]/gu, "").trim().split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
 }
 
 export function AppsPage({
@@ -101,11 +96,11 @@ export function AppsPage({
   };
 
   return (
-    <div className="space-y-4 max-w-6xl">
+    <div className="w-full max-w-[1680px] mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight">Phần mềm</h1>
-          <span className="text-[11.5px] tabular-nums px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Phần mềm</h1>
+          <span className="text-[12.5px] font-medium tabular-nums px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
             {installedCount}/{apps.length}
           </span>
         </div>
@@ -114,7 +109,7 @@ export function AppsPage({
           value={search}
           onChange={setSearch}
           placeholder="Tìm phần mềm..."
-          className="max-w-[260px]"
+          className="w-full sm:w-72"
         />
       </div>
 
@@ -204,69 +199,73 @@ export function AppsPage({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {filtered.map((app) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 items-stretch">
+          {filtered.map((app, index) => {
             const selected = selectedIds.has(app.id);
             const installed = Boolean(installedMap[app.id]);
             const CatIcon = CATEGORY_ICONS[app.category] || Package;
 
             return (
-              <GlassCard
+              <motion.div
                 key={app.id}
-                interactive
-                selected={selected}
-                role="checkbox"
-                aria-checked={selected}
-                tabIndex={0}
-                onClick={() => onToggleSelect(app.id)}
-                onKeyDown={(e) => {
-                  if (e.key === " " || e.key === "Enter") {
-                    e.preventDefault();
-                    onToggleSelect(app.id);
-                  }
-                }}
-                className="p-3.5 flex items-center gap-3 select-none"
+                initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0.01 }
+                    : { duration: 0.22, delay: Math.min(index * 0.02, 0.26), ease: [0.23, 1, 0.32, 1] }
+                }
+                className="h-full"
               >
-                <span
-                  aria-hidden="true"
-                  className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0 text-[12px] font-semibold tracking-tight bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
-                >
-                  {monogram(app.name)}
-                </span>
-
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[13.5px] font-semibold truncate">{app.name}</span>
-                  </div>
-                  <div
-                    className="text-[11.5px] text-[var(--text-secondary)] truncate"
-                    title={app.summary}
-                  >
-                    {shortPhrase(app.summary)}
-                  </div>
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-tertiary)]">
-                      <CatIcon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                      {app.category}
-                    </span>
-                    {installed ? (
-                      <StatusBadge tone="success" label="Đã cài" className="!py-0 !px-1.5 !text-[10.5px]" />
-                    ) : null}
-                  </div>
-                </div>
-
-                <span
-                  aria-hidden="true"
-                  className="h-5 w-5 rounded-[6px] flex items-center justify-center shrink-0 transition-[background-color,border-color] duration-150"
-                  style={{
-                    backgroundColor: selected ? "var(--accent-bg)" : "transparent",
-                    border: `1px solid ${selected ? "var(--accent-bg)" : "var(--border-strong)"}`,
-                    color: "var(--accent-fg)",
+                <GlassCard
+                  interactive
+                  selected={selected}
+                  role="checkbox"
+                  aria-checked={selected}
+                  tabIndex={0}
+                  onClick={() => onToggleSelect(app.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      onToggleSelect(app.id);
+                    }
                   }}
+                  className="h-full p-4 flex items-start gap-3.5 select-none"
                 >
-                  {selected ? <Check className="h-3 w-3" strokeWidth={2.5} /> : null}
-                </span>
-              </GlassCard>
+                  <AppIcon app={app} />
+
+                  <div className="min-w-0 flex-1 flex flex-col justify-between gap-2 h-full">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[15px] leading-snug font-semibold">{app.name}</span>
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 h-5 w-5 rounded-[6px] flex items-center justify-center shrink-0 transition-[background-color,border-color] duration-150"
+                          style={{
+                            backgroundColor: selected ? "var(--accent-bg)" : "transparent",
+                            border: `1px solid ${selected ? "var(--accent-bg)" : "var(--border-strong)"}`,
+                            color: "var(--accent-fg)",
+                          }}
+                        >
+                          {selected ? <Check className="h-3 w-3" strokeWidth={2.5} /> : null}
+                        </span>
+                      </div>
+                      <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] line-clamp-2" title={app.summary}>
+                        {shortPhrase(app.summary)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-tertiary)]">
+                        <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        {app.category}
+                      </span>
+                      {installed ? (
+                        <StatusBadge tone="success" label="Đã cài" className="!py-0 !px-2 !text-[11px]" />
+                      ) : null}
+                    </div>
+                  </div>
+                </GlassCard>
+              </motion.div>
             );
           })}
         </div>

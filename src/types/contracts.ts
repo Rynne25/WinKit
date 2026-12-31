@@ -32,6 +32,7 @@ export interface AppItem {
   summary: string;
   category: string;
   wingetId: string;
+  iconUrl?: string;
   downloadUrl?: string;
   silentArgs?: string;
 }

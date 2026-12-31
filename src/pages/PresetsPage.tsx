@@ -107,12 +107,12 @@ export function PresetsPage({
   };
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="w-full max-w-[1680px] mx-auto space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold tracking-tight">Preset</h1>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Preset</h1>
         <button
           type="button"
-          className="btn-secondary !h-8 !text-[12.5px] shrink-0"
+          className="btn-secondary shrink-0"
           onClick={() => setShowImport((v) => !v)}
         >
           <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -207,27 +207,34 @@ export function PresetsPage({
       </GlassCard>
 
       {/* Built-in presets */}
-      <section className="space-y-2.5">
-        <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">Mặc định</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <section className="space-y-3">
+        <h2 className="text-[15px] font-semibold text-[var(--text-secondary)]">Mặc định</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch">
           {builtInPresets.map((preset) => (
-            <GlassCard key={preset.id} className="p-4 flex flex-col justify-between gap-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="text-[14px] font-semibold truncate">{preset.name}</div>
-                <StatusBadge
-                  tone="neutral"
-                  label="Gốc"
-                  withDot={false}
-                  className="!py-0 !px-1.5 !text-[10.5px]"
-                />
+            <GlassCard key={preset.id} className="h-full p-4 flex flex-col justify-between gap-3.5">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-[15px] font-semibold truncate">{preset.name}</div>
+                  <StatusBadge
+                    tone="neutral"
+                    label="Gốc"
+                    withDot={false}
+                    className="!py-0 !px-2 !text-[11px] shrink-0"
+                  />
+                </div>
+                {preset.summary ? (
+                  <p className="text-[12.5px] leading-snug text-[var(--text-secondary)] line-clamp-2" title={preset.summary}>
+                    {preset.summary}
+                  </p>
+                ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
                 <CountPills preset={preset} />
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    className="btn-ghost !h-7.5 !w-7.5 !p-0"
+                    className="btn-ghost !h-8 !w-8 !p-0"
                     onClick={() => void handleExport(preset)}
                     aria-label={`Xuất ${preset.name}`}
                     title="Xuất JSON"
@@ -236,7 +243,7 @@ export function PresetsPage({
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary !h-7.5 !px-3 !text-[12px]"
+                    className="btn-secondary !h-8 !px-3 !text-[12.5px]"
                     onClick={() => onApplyPreset(preset)}
                   >
                     Áp dụng
@@ -249,24 +256,31 @@ export function PresetsPage({
       </section>
 
       {/* Custom presets */}
-      <section className="space-y-2.5">
-        <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">Tùy chỉnh</h2>
+      <section className="space-y-3">
+        <h2 className="text-[15px] font-semibold text-[var(--text-secondary)]">Tùy chỉnh</h2>
         {customPresets.length === 0 ? (
-          <GlassCard className="p-4 flex items-center gap-2.5 text-[12.5px] text-[var(--text-tertiary)]">
+          <GlassCard className="p-4 flex items-center gap-2.5 text-[13px] text-[var(--text-tertiary)]">
             <Layers className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>Chưa có preset tùy chỉnh.</span>
           </GlassCard>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch">
             {customPresets.map((preset) => (
-              <GlassCard key={preset.id} className="p-4 flex flex-col justify-between gap-3">
-                <div className="text-[14px] font-semibold truncate">{preset.name}</div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <GlassCard key={preset.id} className="h-full p-4 flex flex-col justify-between gap-3.5">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[15px] font-semibold truncate">{preset.name}</div>
+                  {preset.summary ? (
+                    <p className="text-[12.5px] leading-snug text-[var(--text-secondary)] line-clamp-2" title={preset.summary}>
+                      {preset.summary}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
                   <CountPills preset={preset} />
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      className="btn-ghost !h-7.5 !w-7.5 !p-0"
+                      className="btn-ghost !h-8 !w-8 !p-0"
                       onClick={() => onDeleteCustomPreset(preset.id)}
                       aria-label={`Xóa preset ${preset.name}`}
                       title="Xóa"
@@ -275,7 +289,7 @@ export function PresetsPage({
                     </button>
                     <button
                       type="button"
-                      className="btn-ghost !h-7.5 !w-7.5 !p-0"
+                      className="btn-ghost !h-8 !w-8 !p-0"
                       onClick={() => void handleExport(preset)}
                       aria-label={`Xuất ${preset.name}`}
                       title="Xuất JSON"
@@ -284,7 +298,7 @@ export function PresetsPage({
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary !h-7.5 !px-3 !text-[12px]"
+                      className="btn-secondary !h-8 !px-3 !text-[12.5px]"
                       onClick={() => onApplyPreset(preset)}
                     >
                       Áp dụng

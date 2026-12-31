@@ -103,8 +103,13 @@ pub async fn detect_hardware() -> Result<HardwareInfo, String> {
         if name.is_empty() {
             continue;
         }
-        let vendor = classify_vendor(&name);
-        if vendor != "other" {
+        let is_virtual = is_virtual_gpu(&name);
+        let vendor = if is_virtual {
+            "other"
+        } else {
+            classify_vendor(&name)
+        };
+        if !is_virtual && vendor != "other" {
             vendors.insert(vendor.to_string());
         }
         let driver_version = entry
@@ -117,6 +122,7 @@ pub async fn detect_hardware() -> Result<HardwareInfo, String> {
             driver_version,
         });
     }
+    sort_gpus(&mut gpus);
 
     let cpu_name = raw
         .cpu_name
@@ -156,7 +162,51 @@ pub async fn detect_hardware() -> Result<HardwareInfo, String> {
     })
 }
 
+const VIRTUAL_GPU_KEYWORDS: &[&str] = &[
+    "virtual",
+    "mumu",
+    "parsec",
+    "spacedesk",
+    "microsoft basic",
+    "mirror",
+    "rdp",
+    "citrix",
+    "teamviewer",
+    "anydesk",
+    "vmware",
+    "virtualbox",
+    "vbox",
+    "ldplayer",
+    "bluestacks",
+    "nox",
+    "indirect",
+    "iddsample",
+];
+
+pub fn is_virtual_gpu(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    VIRTUAL_GPU_KEYWORDS.iter().any(|kw| lower.contains(kw))
+}
+
+fn gpu_priority_rank(gpu: &GpuInfo) -> u8 {
+    if is_virtual_gpu(&gpu.name) {
+        return 3;
+    }
+    match gpu.vendor.to_ascii_lowercase().as_str() {
+        "nvidia" | "amd" => 0,
+        "intel" => 1,
+        _ => 2,
+    }
+}
+
+pub fn sort_gpus(gpus: &mut [GpuInfo]) {
+    gpus.sort_by_key(gpu_priority_rank);
+}
+
 pub fn classify_vendor(name: &str) -> &'static str {
+    if is_virtual_gpu(name) {
+        return "other";
+    }
     let lower = name.to_ascii_lowercase();
     if lower.contains("nvidia") || lower.contains("geforce") || lower.contains("quadro") || lower.contains("rtx") {
         "nvidia"
@@ -175,5 +225,59 @@ pub fn vendor_driver_url(vendor: &str) -> Option<&'static str> {
         "amd" => Some("https://www.amd.com/en/support/download/drivers.html"),
         "intel" => Some("https://www.intel.com/content/www/us/en/support/detect.html"),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_gpu(name: &str) -> GpuInfo {
+        GpuInfo {
+            name: name.to_string(),
+            vendor: classify_vendor(name).to_string(),
+            driver_version: None,
+        }
+    }
+
+    #[test]
+    fn detects_virtual_adapters_and_excludes_from_vendor() {
+        let virtual_names = [
+            "MuMuPlayer Virtual Display Adapter",
+            "Parsec Virtual Display Adapter",
+            "Microsoft Basic Display Adapter",
+            "VMware SVGA 3D",
+            "IddSampleDriver Device HDR",
+            "NVIDIA Indirect Display Adapter",
+        ];
+        for name in virtual_names {
+            assert!(is_virtual_gpu(name), "expected virtual: {name}");
+            assert_eq!(classify_vendor(name), "other", "expected other vendor: {name}");
+        }
+        assert!(!is_virtual_gpu("NVIDIA GeForce RTX 3060"));
+        assert!(!is_virtual_gpu("Intel(R) UHD Graphics 730"));
+        assert!(!is_virtual_gpu("AMD Radeon RX 7800 XT"));
+    }
+
+    #[test]
+    fn sorts_physical_gpus_before_virtual_adapters() {
+        let mut gpus = vec![
+            make_gpu("MuMuPlayer Virtual Display Adapter"),
+            make_gpu("Unknown Display Adapter"),
+            make_gpu("Intel(R) UHD Graphics 730"),
+            make_gpu("NVIDIA GeForce RTX 3060"),
+        ];
+        sort_gpus(&mut gpus);
+
+        let ordered_names: Vec<&str> = gpus.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(
+            ordered_names,
+            vec![
+                "NVIDIA GeForce RTX 3060",
+                "Intel(R) UHD Graphics 730",
+                "Unknown Display Adapter",
+                "MuMuPlayer Virtual Display Adapter",
+            ]
+        );
     }
 }

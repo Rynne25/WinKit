@@ -13,7 +13,7 @@
     padding: 0;
     overflow: hidden;
     font-family: var(--font-ui);
-    font-size: 14px;
+    font-size: 14.5px;
     line-height: 1.5;
     color: var(--text-primary);
     background: transparent;
@@ -79,8 +79,6 @@
   overflow: hidden;
   isolation: isolate;
 }
-
-/* Layered ambient monochrome glow orbs behind the glass for refraction depth */
 .winkit-shell::before,
 .winkit-shell::after {
   content: "";
@@ -89,40 +87,20 @@
   pointer-events: none;
   z-index: 0;
 }
-
 .winkit-shell::before {
-  background:
-    radial-gradient(560px circle at 16% 18%, var(--ambient-orb-1), transparent 68%),
-    radial-gradient(640px circle at 84% 12%, var(--ambient-orb-3), transparent 70%);
+  background: radial-gradient(560px circle at 16% 18%, var(--ambient-orb-1), transparent 68%), radial-gradient(640px circle at 84% 12%, var(--ambient-orb-3), transparent 70%);
 }
-
 .winkit-shell::after {
-  background:
-    radial-gradient(680px circle at 76% 86%, var(--ambient-orb-2), transparent 68%),
-    radial-gradient(460px circle at 24% 82%, var(--ambient-orb-3), transparent 72%);
+  background: radial-gradient(680px circle at 76% 86%, var(--ambient-orb-2), transparent 68%), radial-gradient(460px circle at 24% 82%, var(--ambient-orb-3), transparent 72%);
 }
-
-.winkit-shell > * {
-  position: relative;
-  z-index: 1;
-}
-
-.winkit-shell--native {
-  background: var(--mica-base);
-}
-
+.winkit-shell > * { position: relative; z-index: 1; }
+.winkit-shell--native { background: var(--mica-base); }
 .winkit-shell--native::before,
-.winkit-shell--native::after {
-  opacity: 0.72;
-}
+.winkit-shell--native::after { opacity: 0.72; }
 
 @media (max-width: 1020px) {
   .winkit-sidebar {
     width: 212px;
-  }
-
-  .winkit-main {
-    padding: 20px 20px 92px;
   }
 }
 
@@ -198,7 +176,7 @@
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 24px 28px 96px;
+  padding: clamp(20px, 2.2vw, 32px) clamp(20px, 2.8vw, 40px) 104px;
   scroll-behavior: smooth;
 }
 
@@ -270,7 +248,7 @@
       var(--shadow-card-hover),
       inset 0 1px 0 var(--border-specular),
       inset 0 -1px 0 var(--border-specular-bottom);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
   }
 }
 
@@ -341,20 +319,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-
-  .glass-card--interactive:hover {
-    transform: none;
-  }
-
-  .glass-card--interactive:active {
-    transform: none;
-  }
+  .glass-card--interactive:hover,
+  .glass-card--interactive:active { transform: none; }
 }

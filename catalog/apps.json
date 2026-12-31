@@ -4,161 +4,184 @@
     "name": "Google Chrome",
     "summary": "Trình duyệt web phổ biến, tốc độ nhanh và đồng bộ tài khoản tốt.",
     "category": "Trình duyệt",
-    "wingetId": "Google.Chrome"
+    "wingetId": "Google.Chrome",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/google-chrome.png"
   },
   {
     "id": "mozilla-firefox",
     "name": "Mozilla Firefox",
     "summary": "Trình duyệt mã nguồn mở tập trung vào quyền riêng tư khi duyệt web.",
     "category": "Trình duyệt",
-    "wingetId": "Mozilla.Firefox"
+    "wingetId": "Mozilla.Firefox",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/firefox.png"
   },
   {
     "id": "brave-browser",
     "name": "Brave Browser",
     "summary": "Trình duyệt chặn quảng cáo và trình theo dõi ngay khi mở lần đầu.",
     "category": "Trình duyệt",
-    "wingetId": "Brave.Brave"
+    "wingetId": "Brave.Brave",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/brave.png"
   },
   {
     "id": "libreoffice",
     "name": "LibreOffice",
     "summary": "Bộ ứng dụng văn phòng miễn phí thay thế Word, Excel và PowerPoint.",
     "category": "Văn phòng",
-    "wingetId": "TheDocumentFoundation.LibreOffice"
+    "wingetId": "TheDocumentFoundation.LibreOffice",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/libreoffice.png"
   },
   {
     "id": "notepad-plus-plus",
     "name": "Notepad++",
     "summary": "Trình soạn thảo văn bản nhẹ, mở tệp cấu hình và ghi chú rất nhanh.",
     "category": "Văn phòng",
-    "wingetId": "Notepad++.Notepad++"
+    "wingetId": "Notepad++.Notepad++",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/notepad-plus-plus.png"
   },
   {
     "id": "sumatra-pdf",
     "name": "Sumatra PDF",
     "summary": "Trình đọc tệp PDF siêu nhẹ, khởi động tức thì và không rườm rà.",
     "category": "Văn phòng",
-    "wingetId": "SumatraPDF.SumatraPDF"
+    "wingetId": "SumatraPDF.SumatraPDF",
+    "iconUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog/icons/sumatra-pdf.png"
   },
   {
     "id": "obsidian",
     "name": "Obsidian",
     "summary": "Ứng dụng ghi chú và sắp xếp kiến thức cá nhân bằng tệp Markdown.",
     "category": "Văn phòng",
-    "wingetId": "Obsidian.Obsidian"
+    "wingetId": "Obsidian.Obsidian",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/obsidian.png"
   },
   {
     "id": "vscode",
     "name": "Visual Studio Code",
     "summary": "Trình biên tập mã nguồn linh hoạt với kho tiện ích mở rộng phong phú.",
     "category": "Lập trình",
-    "wingetId": "Microsoft.VisualStudioCode"
+    "wingetId": "Microsoft.VisualStudioCode",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/vscode.png"
   },
   {
     "id": "git",
     "name": "Git",
     "summary": "Công cụ quản lý phiên bản mã nguồn tiêu chuẩn cho lập trình viên.",
     "category": "Lập trình",
-    "wingetId": "Git.Git"
+    "wingetId": "Git.Git",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/git.png"
   },
   {
     "id": "nodejs-lts",
     "name": "Node.js LTS",
     "summary": "Môi trường chạy JavaScript bản ổn định dài hạn cho phát triển web.",
     "category": "Lập trình",
-    "wingetId": "OpenJS.NodeJS.LTS"
+    "wingetId": "OpenJS.NodeJS.LTS",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/nodejs.png"
   },
   {
     "id": "python-312",
     "name": "Python 3.12",
     "summary": "Ngôn ngữ lập trình đa năng cho tự động hóa, học tập và xử lý dữ liệu.",
     "category": "Lập trình",
-    "wingetId": "Python.Python.3.12"
+    "wingetId": "Python.Python.3.12",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/python.png"
   },
   {
     "id": "windows-terminal",
     "name": "Windows Terminal",
     "summary": "Cửa sổ dòng lệnh hiện đại hỗ trợ nhiều tab cho PowerShell và CMD.",
     "category": "Lập trình",
-    "wingetId": "Microsoft.WindowsTerminal"
+    "wingetId": "Microsoft.WindowsTerminal",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/windows-terminal.png"
   },
   {
     "id": "vlc",
     "name": "VLC Media Player",
     "summary": "Trình phát video và âm thanh mở được hầu hết định dạng phổ biến.",
     "category": "Đa phương tiện",
-    "wingetId": "VideoLAN.VLC"
+    "wingetId": "VideoLAN.VLC",
+    "iconUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog/icons/vlc.png"
   },
   {
     "id": "obs-studio",
     "name": "OBS Studio",
     "summary": "Phần mềm quay màn hình và phát trực tiếp miễn phí, chất lượng cao.",
     "category": "Đa phương tiện",
-    "wingetId": "OBSProject.OBSStudio"
+    "wingetId": "OBSProject.OBSStudio",
+    "iconUrl": "https://cdn.simpleicons.org/obsstudio/E5E7EB"
   },
   {
     "id": "gimp",
     "name": "GIMP",
     "summary": "Công cụ chỉnh sửa ảnh và thiết kế đồ họa miễn phí, đa nền tảng.",
     "category": "Đa phương tiện",
-    "wingetId": "GIMP.GIMP"
+    "wingetId": "GIMP.GIMP",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gimp.png"
   },
   {
     "id": "discord",
     "name": "Discord",
     "summary": "Ứng dụng nhắn tin, gọi thoại và chia sẻ màn hình cho nhóm và cộng đồng.",
     "category": "Giải trí",
-    "wingetId": "Discord.Discord"
+    "wingetId": "Discord.Discord",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/discord.png"
   },
   {
     "id": "steam",
     "name": "Steam",
     "summary": "Nền tảng tải, quản lý và cập nhật trò chơi bản quyền phổ biến nhất.",
     "category": "Giải trí",
-    "wingetId": "Valve.Steam"
+    "wingetId": "Valve.Steam",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/steam.png"
   },
   {
     "id": "spotify",
     "name": "Spotify",
     "summary": "Dịch vụ nghe nhạc và podcast trực tuyến với kho nội dung phong phú.",
     "category": "Giải trí",
-    "wingetId": "Spotify.Spotify"
+    "wingetId": "Spotify.Spotify",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/spotify.png"
   },
   {
     "id": "7zip",
     "name": "7-Zip",
     "summary": "Công cụ nén và giải nén tệp ZIP, RAR, 7Z nhẹ, hoàn toàn miễn phí.",
     "category": "Tiện ích",
-    "wingetId": "7zip.7zip"
+    "wingetId": "7zip.7zip",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/7zip.png"
   },
   {
     "id": "everything",
     "name": "Everything",
     "summary": "Tìm kiếm tên tệp và thư mục trên toàn bộ ổ cứng gần như tức thì.",
     "category": "Tiện ích",
-    "wingetId": "voidtools.Everything"
+    "wingetId": "voidtools.Everything",
+    "iconUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog/icons/everything.ico"
   },
   {
     "id": "powertoys",
     "name": "Microsoft PowerToys",
     "summary": "Bộ tiện ích mở rộng chính chủ giúp chia cửa sổ và thao tác nhanh hơn.",
     "category": "Tiện ích",
-    "wingetId": "Microsoft.PowerToys"
+    "wingetId": "Microsoft.PowerToys",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/microsoft-powertoys.png"
   },
   {
     "id": "sharex",
     "name": "ShareX",
     "summary": "Công cụ chụp ảnh màn hình linh hoạt, ghi hình GIF và chia sẻ nhanh.",
     "category": "Tiện ích",
-    "wingetId": "ShareX.ShareX"
+    "wingetId": "ShareX.ShareX",
+    "iconUrl": "https://getsharex.com/img/ShareX_Logo.png"
   },
   {
     "id": "evkey",
     "name": "EVKey",
     "summary": "Bộ gõ tiếng Việt gọn nhẹ, ổn định và không lỗi khi chơi game hoặc gõ nhanh.",
     "category": "Tiện ích",
-    "wingetId": "lamquangminh.EVKey"
+    "wingetId": "lamquangminh.EVKey",
+    "iconUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog/icons/evkey.png"
   },
   {
     "id": "unikey",
@@ -172,34 +195,39 @@
     "name": "WinRAR",
     "summary": "Công cụ nén và giải nén tệp RAR, ZIP phổ biến với giao diện quen thuộc.",
     "category": "Tiện ích",
-    "wingetId": "RARLab.WinRAR"
+    "wingetId": "RARLab.WinRAR",
+    "iconUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog/icons/winrar.ico"
   },
   {
     "id": "cloudflare-warp",
     "name": "Cloudflare WARP",
     "summary": "Đổi DNS và mã hóa kết nối mạng giúp duyệt web an toàn, ổn định hơn.",
     "category": "Tiện ích",
-    "wingetId": "Cloudflare.Warp"
+    "wingetId": "Cloudflare.Warp",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/cloudflare-zero-trust.png"
   },
   {
     "id": "zalo",
     "name": "Zalo",
     "summary": "Ứng dụng nhắn tin, gọi điện và gửi tệp phổ biến cho công việc tại Việt Nam.",
     "category": "Văn phòng",
-    "wingetId": "VNGCorp.Zalo"
+    "wingetId": "VNGCorp.Zalo",
+    "iconUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog/icons/zalo.png"
   },
   {
     "id": "telegram",
     "name": "Telegram Desktop",
     "summary": "Ứng dụng nhắn tin đồng bộ đa thiết bị, nhẹ và gửi tệp dung lượng lớn nhanh.",
     "category": "Giải trí",
-    "wingetId": "Telegram.TelegramDesktop"
+    "wingetId": "Telegram.TelegramDesktop",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/telegram.png"
   },
   {
     "id": "epic-games",
     "name": "Epic Games Launcher",
     "summary": "Kho tải và quản lý game bản quyền với nhiều tựa game miễn phí hằng tuần.",
     "category": "Giải trí",
-    "wingetId": "EpicGames.EpicGamesLauncher"
+    "wingetId": "EpicGames.EpicGamesLauncher",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/epic-games.png"
   }
 ]

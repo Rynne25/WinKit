@@ -77,19 +77,19 @@ export function HistoryPage({
   };
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="w-full max-w-[1680px] mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight">Lịch sử</h1>
-          <span className="text-[11.5px] tabular-nums px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Lịch sử</h1>
+          <span className="text-[12.5px] font-medium tabular-nums px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
             {entries.length}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            className="btn-secondary !h-8 !text-[12.5px]"
+            className="btn-secondary"
             onClick={() => void handleRestorePoint()}
             disabled={creatingRestore}
           >
@@ -102,14 +102,14 @@ export function HistoryPage({
           </button>
           <button
             type="button"
-            className="btn-ghost !h-8 !w-8 !p-0"
+            className="btn-ghost !h-9 !w-9 !p-0"
             onClick={onRefresh}
             disabled={loading}
             aria-label="Làm mới lịch sử"
             title="Làm mới"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
               strokeWidth={1.75}
             />
           </button>
@@ -148,52 +148,52 @@ export function HistoryPage({
               return (
                 <div
                   key={entry.id}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3"
+                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--surface-subtle)] transition-colors duration-150"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <span
                       aria-hidden="true"
                       className="h-2 w-2 rounded-full shrink-0"
                       style={{ backgroundColor: meta.dot }}
                     />
-                    <span className="text-[11.5px] text-[var(--text-tertiary)] tabular-nums shrink-0 w-[86px]">
+                    <span className="text-[12.5px] text-[var(--text-tertiary)] tabular-nums shrink-0 w-[96px]">
                       {formatTime(entry.timestamp)}
                     </span>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[13.5px] font-medium truncate">
+                        <span className="text-[14.5px] font-semibold truncate">
                           {entry.itemName}
                         </span>
-                        <span className="text-[10.5px] px-1.5 rounded bg-[var(--surface-subtle)] text-[var(--text-tertiary)] shrink-0">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-tertiary)] shrink-0">
                           {KIND_LABELS[entry.kind]}
                         </span>
                       </div>
                       {entry.message ? (
-                        <div className="text-[11.5px] text-[var(--text-tertiary)] truncate">
+                        <div className="text-[12.5px] text-[var(--text-secondary)] truncate">
                           {entry.message}
                         </div>
                       ) : null}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2.5 shrink-0">
                     <StatusBadge
                       tone={meta.tone}
                       label={meta.label}
                       withDot={false}
-                      className="!py-0 !px-2 !text-[11px]"
+                      className="!py-0.5 !px-2.5 !text-[11.5px]"
                     />
                     {showRevert ? (
                       <button
                         type="button"
-                        className="btn-secondary !h-7 !px-2.5 !text-[11.5px]"
+                        className="btn-secondary !h-8 !px-3 !text-[12px]"
                         onClick={() => void handleRevert(entry)}
                         disabled={isReverting}
                       >
                         {isReverting ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+                          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
                         )}
                         <span>Hoàn tác</span>
                       </button>

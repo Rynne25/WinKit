@@ -82,11 +82,11 @@ export function TweaksPage({
   };
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="w-full max-w-[1680px] mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight">Tối ưu</h1>
-          <span className="text-[11.5px] tabular-nums px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Tối ưu</h1>
+          <span className="text-[12.5px] font-medium tabular-nums px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
             Bật {appliedCount}/{tweaks.length}
           </span>
         </div>
@@ -95,7 +95,7 @@ export function TweaksPage({
           value={search}
           onChange={setSearch}
           placeholder="Tìm mục tối ưu..."
-          className="max-w-[260px]"
+          className="w-full sm:w-72"
         />
       </div>
 
@@ -159,7 +159,7 @@ export function TweaksPage({
           description="Thử từ khóa khác hoặc chọn nhóm khác."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-stretch">
           {filtered.map((tweak) => {
             const selected = selectedIds.has(tweak.id);
             const applied = Boolean(appliedMap[tweak.id]);
@@ -180,38 +180,38 @@ export function TweaksPage({
                     onToggleSelect(tweak.id);
                   }
                 }}
-                className="px-3.5 py-2.5 flex items-center justify-between gap-3 select-none"
+                className="h-full px-4 py-3.5 flex items-center justify-between gap-3.5 select-none"
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <span
                     aria-hidden="true"
-                    className="h-5 w-9 rounded-full flex items-center p-[2px] shrink-0 transition-[background-color,border-color] duration-150"
+                    className="h-[22px] w-10 rounded-full flex items-center p-[2px] shrink-0 transition-[background-color,border-color] duration-150"
                     style={{
                       backgroundColor: selected ? "var(--accent-bg)" : "var(--surface-subtle)",
                       border: `1px solid ${selected ? "var(--accent-bg)" : "var(--border-strong)"}`,
                     }}
                   >
                     <span
-                      className="h-3.5 w-3.5 rounded-full flex items-center justify-center transition-transform duration-150"
+                      className="h-4 w-4 rounded-full flex items-center justify-center transition-transform duration-150"
                       style={{
                         backgroundColor: selected ? "var(--accent-fg)" : "var(--text-tertiary)",
                         color: "var(--accent-bg)",
-                        transform: selected ? "translateX(15px)" : "translateX(0px)",
+                        transform: selected ? "translateX(18px)" : "translateX(0px)",
                       }}
                     >
                       {selected ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
                     </span>
                   </span>
 
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[13.5px] font-semibold truncate">{tweak.name}</span>
+                      <span className="text-[15px] font-semibold truncate">{tweak.name}</span>
                       {applied ? (
-                        <StatusBadge tone="success" label="Đang bật" className="!py-0 !px-1.5 !text-[10.5px]" />
+                        <StatusBadge tone="success" label="Đang bật" className="!py-0 !px-2 !text-[11px]" />
                       ) : null}
                     </div>
                     <div
-                      className="text-[11.5px] text-[var(--text-secondary)] truncate"
+                      className="text-[12.5px] leading-snug text-[var(--text-secondary)] line-clamp-2"
                       title={tweak.summary}
                     >
                       {shortCue(tweak.summary)}
@@ -224,13 +224,13 @@ export function TweaksPage({
                     <span
                       title="Cần khởi động lại"
                       aria-label="Cần khởi động lại"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-tertiary)]"
                     >
-                      <RotateCw className="h-3 w-3" strokeWidth={1.75} />
+                      <RotateCw className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </span>
                   ) : null}
                   <span
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
                   >
                     <span
                       aria-hidden="true"

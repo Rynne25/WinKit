@@ -198,10 +198,10 @@ export function App() {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={activePage}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                   animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                  transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
                 >
                   {activePage === "overview" ? (
                     <OverviewPage

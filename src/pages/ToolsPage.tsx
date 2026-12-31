@@ -75,11 +75,11 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
   };
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="w-full max-w-[1680px] mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold tracking-tight">Công cụ</h1>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Công cụ</h1>
 
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72">
           <Folder
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-tertiary)]"
             strokeWidth={1.75}
@@ -90,7 +90,7 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
             value={targetPath}
             onChange={(e) => setTargetPath(e.target.value)}
             placeholder="Thư mục driver (tùy chọn)"
-            className="glass-input !h-8.5 !pl-8 !text-[12.5px]"
+            className="glass-input !pl-9 !text-[13px]"
             aria-label="Đường dẫn thư mục sao lưu hoặc phục hồi driver"
           />
         </div>
@@ -109,50 +109,55 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">
         {tools.map((tool) => {
           const Icon = TOOL_ICONS[tool.action] || Info;
           const risk = RISK_META[tool.risk];
           const isRunning = runningId === tool.id;
 
           return (
-            <GlassCard key={tool.id} className="p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
-                  <Icon className="h-4 w-4" strokeWidth={1.75} />
+            <GlassCard key={tool.id} className="h-full p-4 flex flex-col justify-between gap-3.5">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+                  <Icon className="h-4.5 w-4.5" strokeWidth={1.75} />
                 </div>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
                       aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      className="h-2 w-2 rounded-full shrink-0"
                       style={{ backgroundColor: risk.dot }}
                       title={risk.label}
                     />
-                    <span className="text-[13.5px] font-semibold truncate">{tool.name}</span>
+                    <span className="text-[15px] font-semibold truncate">{tool.name}</span>
                   </div>
-                  <div
-                    className="text-[11.5px] text-[var(--text-secondary)] truncate"
+                  <p
+                    className="text-[13px] leading-relaxed text-[var(--text-secondary)] line-clamp-2"
                     title={tool.summary}
                   >
                     {shortPhrase(tool.summary)}
-                  </div>
+                  </p>
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="btn-secondary !h-8 !px-3 !text-[12px] shrink-0"
-                onClick={() => void handleExecute(tool)}
-                disabled={runningId !== null}
-              >
-                {isRunning ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Play className="h-3 w-3" strokeWidth={2} />
-                )}
-                <span>{isRunning ? "Chạy..." : "Chạy"}</span>
-              </button>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                <span className="text-[11.5px] font-medium text-[var(--text-tertiary)]">
+                  {risk.label}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary !h-8.5 !px-3.5 !text-[12.5px] shrink-0"
+                  onClick={() => void handleExecute(tool)}
+                  disabled={runningId !== null}
+                >
+                  {isRunning ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5" strokeWidth={2} />
+                  )}
+                  <span>{isRunning ? "Chạy..." : "Chạy"}</span>
+                </button>
+              </div>
             </GlassCard>
           );
         })}
@@ -167,36 +172,36 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
           >
-            <GlassCard className="p-4 space-y-2.5">
+            <GlassCard className="p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-[14px] font-semibold truncate">{lastResult.tool.name}</div>
+                <div className="text-[15px] font-semibold truncate">{lastResult.tool.name}</div>
                 <StatusBadge
                   tone={lastResult.result.success ? "success" : "error"}
                   label={lastResult.result.success ? "Thành công" : "Lỗi"}
-                  className="!py-0 !px-2 !text-[11px]"
+                  className="!py-0.5 !px-2.5 !text-[11.5px]"
                 />
               </div>
 
-              <p className="text-[12.5px] text-[var(--text-secondary)]">{lastResult.result.message}</p>
+              <p className="text-[13px] text-[var(--text-secondary)]">{lastResult.result.message}</p>
 
               {typeof lastResult.result.freedBytes === "number" ? (
-                <div className="text-[12.5px] font-medium tabular-nums">
+                <div className="text-[13px] font-semibold tabular-nums">
                   Giải phóng: {formatBytes(lastResult.result.freedBytes)}
                 </div>
               ) : null}
 
               {lastResult.result.outputPath ? (
-                <div className="text-[12px] text-[var(--text-secondary)] break-all">
+                <div className="text-[12.5px] text-[var(--text-secondary)] break-all rounded-lg px-3 py-2 bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
                   {lastResult.result.outputPath}
                 </div>
               ) : null}
 
               {lastResult.result.details.length > 0 ? (
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 pt-2 border-t border-[var(--border-subtle)] m-0">
+                <dl className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-2 pt-3 border-t border-[var(--border-subtle)] m-0">
                   {lastResult.result.details.map((row, idx) => (
                     <div key={`${row.label}-${idx}`} className="flex items-baseline justify-between gap-3">
-                      <dt className="text-[12px] text-[var(--text-tertiary)] shrink-0">{row.label}</dt>
-                      <dd className="text-[12px] font-medium text-right m-0 tabular-nums break-words">
+                      <dt className="text-[12.5px] text-[var(--text-tertiary)] shrink-0">{row.label}</dt>
+                      <dd className="text-[12.5px] font-medium text-right m-0 tabular-nums break-words">
                         {row.value}
                       </dd>
                     </div>

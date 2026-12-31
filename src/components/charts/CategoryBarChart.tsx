@@ -1,5 +1,15 @@
-import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useId, useMemo } from "react";
+import { useReducedMotion } from "framer-motion";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { ChartTooltip } from "./ChartTooltip";
 
 export interface CategoryBarDatum {
   id: string;
@@ -12,198 +22,192 @@ interface CategoryBarChartProps {
   data: CategoryBarDatum[];
   unitLabel?: string;
   emptyLabel?: string;
-  orientation?: "horizontal" | "vertical";
   className?: string;
 }
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-
 export function CategoryBarChart({
   data,
-  unitLabel = "mục",
+  unitLabel = "ứng dụng",
   emptyLabel = "Chưa có dữ liệu nhóm",
-  orientation = "horizontal",
   className = "",
 }: CategoryBarChartProps) {
   const reduceMotion = useReducedMotion();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const uid = useId().replace(/:/g, "");
+  const installedGradId = `cat-inst-${uid}`;
+  const remainingGradId = `cat-rem-${uid}`;
 
-  if (data.length === 0) {
+  const chartData = useMemo(
+    () =>
+      data.map((item) => {
+        const installed = Math.max(0, Math.min(item.value, item.total));
+        const remaining = Math.max(0, item.total - installed);
+        const pct =
+          item.total > 0 ? Math.round((installed / item.total) * 100) : 0;
+        return {
+          ...item,
+          installed,
+          remaining,
+          pct,
+        };
+      }),
+    [data]
+  );
+
+  const totalInstalled = chartData.reduce((s, d) => s + d.installed, 0);
+  const totalAll = chartData.reduce((s, d) => s + d.total, 0);
+
+  if (chartData.length === 0) {
     return (
       <div
-        className={`flex h-36 items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] text-[12.5px] text-[var(--text-tertiary)] ${className}`}
+        className={`flex h-[240px] items-center justify-center rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-tertiary)] ${className}`}
       >
         {emptyLabel}
       </div>
     );
   }
 
-  const maxTotal = Math.max(...data.map((d) => Math.max(d.total, d.value, 1)));
-
-  if (orientation === "vertical") {
-    return (
-      <div className={`flex items-end gap-3 h-40 pt-6 pb-1 ${className}`}>
-        {data.map((item, idx) => {
-          const trackPct = Math.max(12, Math.round((item.total / maxTotal) * 100));
-          const fillPct =
-            item.total > 0 ? Math.min(100, Math.round((item.value / item.total) * 100)) : 0;
-          const isHovered = hoveredId === item.id;
-
-          return (
-            <div
-              key={item.id}
-              className="relative flex flex-1 flex-col items-center h-full justify-end gap-2 min-w-0"
-              onMouseEnter={() => setHoveredId(item.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              onFocus={() => setHoveredId(item.id)}
-              onBlur={() => setHoveredId(null)}
-              tabIndex={0}
-            >
-              <AnimatePresence>
-                {isHovered ? (
-                  <motion.div
-                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                    animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                    transition={{ duration: 0.14, ease: EASE_OUT }}
-                    className="pointer-events-none absolute -top-2 z-20 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium tabular-nums shadow-md"
-                    style={{
-                      background: "var(--surface-elevated)",
-                      border: "1px solid var(--border-strong)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    {item.value}/{item.total} {unitLabel} ({fillPct}%)
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-
-              <div
-                className="relative w-full max-w-[34px] rounded-md overflow-hidden border transition-colors duration-150"
-                style={{
-                  height: `${trackPct}%`,
-                  background: "var(--surface-subtle)",
-                  borderColor: isHovered ? "var(--border-strong)" : "var(--border-subtle)",
-                }}
-              >
-                <motion.div
-                  className="absolute inset-x-0 bottom-0 rounded-t-[4px]"
-                  style={{
-                    backgroundColor: isHovered
-                      ? "var(--text-primary)"
-                      : "var(--text-secondary)",
-                    opacity: isHovered ? 1 : 0.82,
-                  }}
-                  initial={reduceMotion ? { height: `${fillPct}%` } : { height: "0%" }}
-                  animate={{ height: `${fillPct}%` }}
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.52, delay: idx * 0.045, ease: EASE_OUT }
-                  }
-                />
-              </div>
-
-              <span className="w-full truncate text-center text-[11px] text-[var(--text-tertiary)]">
-                {item.label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
   return (
-    <div className={`space-y-2.5 ${className}`}>
-      {data.map((item, idx) => {
-        const trackWidthPct = Math.max(24, Math.round((item.total / maxTotal) * 100));
-        const fillPct =
-          item.total > 0 ? Math.min(100, Math.round((item.value / item.total) * 100)) : 0;
-        const isHovered = hoveredId === item.id;
+    <div className={`flex flex-col justify-between gap-3 h-full ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-tertiary)]">
+        <div className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-[3px]"
+              style={{ backgroundColor: "var(--text-primary)" }}
+            />
+            <span className="text-[var(--text-secondary)]">Đã cài</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-[3px] border border-[var(--border-strong)]"
+              style={{ backgroundColor: "var(--surface-subtle-hover)" }}
+            />
+            <span>Chưa cài</span>
+          </span>
+        </div>
+        <span className="tabular-nums font-medium text-[var(--text-secondary)]">
+          {totalInstalled}/{totalAll} {unitLabel}
+        </span>
+      </div>
 
-        return (
-          <div
-            key={item.id}
-            className="relative rounded-lg px-2 py-1.5 -mx-2 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
-            style={{
-              backgroundColor: isHovered ? "var(--surface-subtle)" : "transparent",
-            }}
-            onMouseEnter={() => setHoveredId(item.id)}
-            onMouseLeave={() => setHoveredId(null)}
-            onFocus={() => setHoveredId(item.id)}
-            onBlur={() => setHoveredId(null)}
-            tabIndex={0}
+      <div className="h-[240px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={chartData}
+            margin={{ top: 8, right: 8, left: -18, bottom: 8 }}
+            barCategoryGap="28%"
           >
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <span
-                className="text-[12.5px] font-medium truncate transition-colors duration-150"
-                style={{
-                  color: isHovered ? "var(--text-primary)" : "var(--text-secondary)",
-                }}
-              >
-                {item.label}
-              </span>
-              <span className="text-[11.5px] tabular-nums shrink-0 text-[var(--text-tertiary)]">
-                <strong className="font-semibold text-[var(--text-primary)]">
-                  {item.value}
-                </strong>
-                /{item.total}
-              </span>
-            </div>
-
-            <div className="relative flex items-center gap-2">
-              <div
-                className="relative h-2 rounded-full overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
-                style={{ width: `${trackWidthPct}%` }}
-              >
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{
-                    backgroundColor:
-                      fillPct === 100
-                        ? "var(--status-success-dot)"
-                        : isHovered
-                          ? "var(--text-primary)"
-                          : "var(--text-secondary)",
-                  }}
-                  initial={reduceMotion ? { width: `${fillPct}%` } : { width: "0%" }}
-                  animate={{ width: `${fillPct}%` }}
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.56, delay: idx * 0.04, ease: EASE_OUT }
-                  }
+            <defs>
+              <linearGradient id={installedGradId} x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor="var(--text-primary)"
+                  stopOpacity={0.96}
                 />
-              </div>
+                <stop
+                  offset="100%"
+                  stopColor="var(--text-secondary)"
+                  stopOpacity={0.78}
+                />
+              </linearGradient>
+              <linearGradient id={remainingGradId} x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor="var(--text-tertiary)"
+                  stopOpacity={0.32}
+                />
+                <stop
+                  offset="100%"
+                  stopColor="var(--surface-subtle-hover)"
+                  stopOpacity={0.42}
+                />
+              </linearGradient>
+            </defs>
 
-              <span className="text-[11px] tabular-nums text-[var(--text-tertiary)] shrink-0">
-                {fillPct}%
-              </span>
-            </div>
-
-            <AnimatePresence>
-              {isHovered ? (
-                <motion.div
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3 }}
-                  animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3 }}
-                  transition={{ duration: 0.14, ease: EASE_OUT }}
-                  className="pointer-events-none absolute right-2 -top-6 z-20 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums"
-                  style={{
-                    background: "var(--surface-elevated)",
-                    border: "1px solid var(--border-strong)",
-                    color: "var(--text-primary)",
-                    boxShadow: "var(--shadow-card)",
+            <CartesianGrid
+              vertical={false}
+              stroke="var(--border-subtle)"
+              strokeDasharray="3 3"
+            />
+            <XAxis
+              dataKey="label"
+              axisLine={false}
+              tickLine={false}
+              interval={0}
+              tickMargin={8}
+              tick={{
+                fill: "var(--text-secondary)",
+                fontSize: 11.5,
+                fontWeight: 500,
+              }}
+              tickFormatter={(val: string) =>
+                val.length > 18 ? `${val.slice(0, 17)}…` : val
+              }
+            />
+            <YAxis
+              allowDecimals={false}
+              axisLine={false}
+              tickLine={false}
+              tick={{
+                fill: "var(--text-tertiary)",
+                fontSize: 11.5,
+              }}
+            />
+            <Tooltip
+              cursor={{ fill: "var(--surface-subtle)", radius: 8 }}
+              content={({ active, label, payload }) => (
+                <ChartTooltip
+                  active={active}
+                  label={label}
+                  payload={payload?.map((entry) => ({
+                    name:
+                      entry.dataKey === "installed" ? "Đã cài" : "Chưa cài",
+                    value: `${Number(entry.value ?? 0)} ${unitLabel}`,
+                    color:
+                      entry.dataKey === "installed"
+                        ? "var(--text-primary)"
+                        : "var(--text-tertiary)",
+                    payload: entry.payload,
+                  }))}
+                  footer={(items) => {
+                    const row = items[0]?.payload;
+                    if (!row) return null;
+                    const pct = Number(row.pct ?? 0);
+                    const total = Number(row.total ?? 0);
+                    return `Hoàn tất ${pct}% (tổng ${total} ${unitLabel})`;
                   }}
-                >
-                  {item.value} đã cài · {Math.max(0, item.total - item.value)} chưa cài ({unitLabel})
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
-        );
-      })}
+                />
+              )}
+            />
+            <Bar
+              dataKey="installed"
+              name="Đã cài"
+              stackId="apps"
+              fill={`url(#${installedGradId})`}
+              radius={[0, 0, 4, 4]}
+              maxBarSize={44}
+              isAnimationActive={!reduceMotion}
+              animationDuration={620}
+              animationEasing="ease-out"
+            />
+            <Bar
+              dataKey="remaining"
+              name="Chưa cài"
+              stackId="apps"
+              fill={`url(#${remainingGradId})`}
+              stroke="var(--border-subtle)"
+              strokeWidth={1}
+              radius={[6, 6, 0, 0]}
+              maxBarSize={44}
+              isAnimationActive={!reduceMotion}
+              animationDuration={620}
+              animationEasing="ease-out"
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

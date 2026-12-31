@@ -19,6 +19,8 @@ pub struct AppItem {
     pub category: String,
     pub winget_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub download_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub silent_args: Option<String>,
