@@ -29,7 +29,7 @@
     "summary": "Bộ ứng dụng văn phòng miễn phí thay thế Word, Excel và PowerPoint.",
     "category": "Văn phòng",
     "wingetId": "TheDocumentFoundation.LibreOffice",
-    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/libreoffice.png"
+    "iconUrl": "https://cdn.simpleicons.org/libreoffice/9CA3AF"
   },
   {
     "id": "notepad-plus-plus",
@@ -109,7 +109,7 @@
     "summary": "Phần mềm quay màn hình và phát trực tiếp miễn phí, chất lượng cao.",
     "category": "Đa phương tiện",
     "wingetId": "OBSProject.OBSStudio",
-    "iconUrl": "https://cdn.simpleicons.org/obsstudio/E5E7EB"
+    "iconUrl": "https://cdn.simpleicons.org/obsstudio/9CA3AF"
   },
   {
     "id": "gimp",
