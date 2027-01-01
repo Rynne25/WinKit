@@ -21,6 +21,7 @@ import { TweaksPage } from "../pages/TweaksPage";
 import { RuntimesPage } from "../pages/RuntimesPage";
 import { ToolsPage } from "../pages/ToolsPage";
 import { PresetsPage } from "../pages/PresetsPage";
+import { VaultPage } from "../pages/VaultPage";
 import { HistoryPage } from "../pages/HistoryPage";
 
 export function App() {
@@ -64,6 +65,7 @@ export function App() {
         "runtimes",
         "tools",
         "presets",
+        "vault",
         "history",
       ];
       if (params.page && validPages.includes(params.page as NavPageId)) {
@@ -281,6 +283,12 @@ export function App() {
                       onDeleteCustomPreset={deleteCustomPreset}
                       onExportPreset={handleExportPreset}
                       onImportPreset={handleImportPreset}
+                    />
+                  ) : null}
+
+                  {activePage === "vault" ? (
+                    <VaultPage
+                      defaultApiUrl={preflight.config?.vaultApiUrl ?? ""}
                     />
                   ) : null}
 

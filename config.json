@@ -2,5 +2,6 @@
   "appName": "WinKit",
   "version": "0.1.0",
   "catalogBaseUrl": "https://raw.githubusercontent.com/Rynne25/WinKit/main/catalog",
-  "catalogTimeoutSeconds": 10
+  "catalogTimeoutSeconds": 10,
+  "vaultApiUrl": ""
 }

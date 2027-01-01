@@ -20,6 +20,7 @@ fn apply_native_vibrancy(window: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(services::vault_service::VaultState::new())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 apply_native_vibrancy(&window);
@@ -43,6 +44,27 @@ pub fn run() {
             commands::history_cmd::create_restore_point,
             commands::preset_cmd::export_preset,
             commands::preset_cmd::import_preset,
+            commands::vault_cmd::vault_get_status,
+            commands::vault_cmd::vault_try_restore_session,
+            commands::vault_cmd::vault_login,
+            commands::vault_cmd::vault_logout,
+            commands::vault_cmd::vault_list_accounts,
+            commands::vault_cmd::vault_refresh_totps,
+            commands::vault_cmd::vault_create_account,
+            commands::vault_cmd::vault_update_account,
+            commands::vault_cmd::vault_delete_account,
+            commands::vault_cmd::vault_restore_account,
+            commands::vault_cmd::vault_mark_checked,
+            commands::vault_cmd::vault_get_account_qr,
+            commands::vault_cmd::vault_list_spaces,
+            commands::vault_cmd::vault_create_space,
+            commands::vault_cmd::vault_delete_space,
+            commands::vault_cmd::vault_generate_password,
+            commands::vault_cmd::vault_parse_otpauth,
+            commands::vault_cmd::vault_build_otpauth_uri,
+            commands::vault_cmd::vault_export_archive,
+            commands::vault_cmd::vault_decrypt_archive,
+            commands::vault_cmd::vault_import_accounts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running WinKit application");

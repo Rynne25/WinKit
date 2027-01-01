@@ -6,3 +6,4 @@ pub mod preset_cmd;
 pub mod runtimes_cmd;
 pub mod tools_cmd;
 pub mod tweaks_cmd;
+pub mod vault_cmd;

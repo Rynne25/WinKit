@@ -6,6 +6,7 @@ import {
   Cpu,
   Wrench,
   Layers,
+  ShieldCheck,
   History,
   Activity,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const NAV_ITEMS: { id: NavPageId; label: string; icon: typeof LayoutDashboard }[
   { id: "runtimes", label: "Runtime & Driver", icon: Cpu },
   { id: "tools", label: "Công cụ", icon: Wrench },
   { id: "presets", label: "Preset", icon: Layers },
+  { id: "vault", label: "2FA Vault", icon: ShieldCheck },
   { id: "history", label: "Lịch sử", icon: History },
 ];
 

@@ -1,0 +1,57 @@
+.cosmic-aura {
+  position: fixed;
+  width: 54vmax;
+  height: 54vmax;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+  animation: aura-drift 28s ease-in-out infinite alternate;
+}
+
+.aura-1 {
+  top: -20vmax;
+  left: -14vmax;
+  background: radial-gradient(circle, #c4b5fd, #6d63f2 58%, transparent 74%);
+}
+
+.aura-2 {
+  bottom: -22vmax;
+  right: -16vmax;
+  background: radial-gradient(circle, #d946ef, #9156ff 55%, transparent 74%);
+  animation-delay: -14s;
+}
+
+@keyframes aura-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(6vmax, 4vmax) scale(1.1); }
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+  border-radius: var(--r-lg);
+}
+
+.glass-strong {
+  background: var(--glass-strong);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--shadow-glass);
+  border-radius: var(--r-xl);
+}
+
+.privacy-blur .sensitive {
+  filter: blur(9px);
+  transition: filter 0.18s ease;
+}
+
+.privacy-blur .sensitive:hover,
+.privacy-blur .sensitive:focus {
+  filter: blur(0);
+}

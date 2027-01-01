@@ -4,6 +4,7 @@ export interface AppConfig {
   catalogBaseUrl: string;
   catalogTimeoutSeconds: number;
   configSource?: string;
+  vaultApiUrl?: string;
 }
 
 export interface PreflightReport {
@@ -192,4 +193,5 @@ export type NavPageId =
   | "runtimes"
   | "tools"
   | "presets"
+  | "vault"
   | "history";

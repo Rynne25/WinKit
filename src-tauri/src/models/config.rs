@@ -7,6 +7,8 @@ pub struct AppConfig {
     pub version: String,
     pub catalog_base_url: String,
     pub catalog_timeout_seconds: u64,
+    #[serde(default)]
+    pub vault_api_url: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_source: Option<String>,
 }
@@ -20,6 +22,7 @@ impl Default for AppConfig {
                 "https://raw.githubusercontent.com/your-org/winkit-catalog/main/catalog"
                     .to_string(),
             catalog_timeout_seconds: 10,
+            vault_api_url: String::new(),
             config_source: Some("default".to_string()),
         }
     }

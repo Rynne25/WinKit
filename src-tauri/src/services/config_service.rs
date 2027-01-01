@@ -57,6 +57,16 @@ fn validate_and_normalize(mut cfg: AppConfig, source: String) -> Result<AppConfi
     cfg.catalog_timeout_seconds = cfg
         .catalog_timeout_seconds
         .clamp(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS);
+    let trimmed_vault_url = cfg.vault_api_url.trim().trim_end_matches('/').to_string();
+    if !trimmed_vault_url.is_empty()
+        && !(trimmed_vault_url.starts_with("https://") || trimmed_vault_url.starts_with("http://"))
+    {
+        return Err(format!(
+            "Đường dẫn vaultApiUrl trong config.json không hợp lệ: {}",
+            trimmed_vault_url
+        ));
+    }
+    cfg.vault_api_url = trimmed_vault_url;
     cfg.config_source = Some(source);
 
     Ok(cfg)
@@ -115,11 +125,13 @@ mod tests {
             version: "0.1.0".to_string(),
             catalog_base_url: "https://example.com/catalog///".to_string(),
             catalog_timeout_seconds: 120,
+            vault_api_url: String::new(),
             config_source: None,
         };
         let normalized = validate_and_normalize(raw, "test".to_string()).unwrap();
         assert_eq!(normalized.catalog_base_url, "https://example.com/catalog");
         assert_eq!(normalized.catalog_timeout_seconds, MAX_TIMEOUT_SECONDS);
+        assert_eq!(normalized.vault_api_url, "");
         assert_eq!(normalized.config_source.as_deref(), Some("test"));
     }
 
@@ -130,8 +142,33 @@ mod tests {
             version: "0.1.0".to_string(),
             catalog_base_url: "ftp://example.com/catalog".to_string(),
             catalog_timeout_seconds: 10,
+            vault_api_url: String::new(),
             config_source: None,
         };
         assert!(validate_and_normalize(raw, "test".to_string()).is_err());
+    }
+
+    #[test]
+    fn validates_and_normalizes_vault_api_url() {
+        let valid = AppConfig {
+            app_name: "WinKit".to_string(),
+            version: "0.1.0".to_string(),
+            catalog_base_url: "https://example.com/catalog".to_string(),
+            catalog_timeout_seconds: 10,
+            vault_api_url: "  https://vault.example.workers.dev///  ".to_string(),
+            config_source: None,
+        };
+        let normalized = validate_and_normalize(valid, "test".to_string()).unwrap();
+        assert_eq!(normalized.vault_api_url, "https://vault.example.workers.dev");
+
+        let invalid = AppConfig {
+            app_name: "WinKit".to_string(),
+            version: "0.1.0".to_string(),
+            catalog_base_url: "https://example.com/catalog".to_string(),
+            catalog_timeout_seconds: 10,
+            vault_api_url: "ftp://vault.example.com".to_string(),
+            config_source: None,
+        };
+        assert!(validate_and_normalize(invalid, "test".to_string()).is_err());
     }
 }

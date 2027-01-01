@@ -1,0 +1,10 @@
+/target
+/crates/vault-web/dist
+/crates/vault-worker/build
+/crates/vault-worker/wrangler.jsonc
+.wrangler/
+**/.wrangler/
+.env
+.dev.vars
+*.log
+*.bak

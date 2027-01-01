@@ -325,3 +325,37 @@ export interface ToolResult {
 - `captured_at: String`
 
 Persisted in `%LOCALAPPDATA%\WinKit\snapshots.json` and `%LOCALAPPDATA%\WinKit\history.json` via atomic write (temp file + rename).
+
+## 2FA Vault IPC Contract (`commands::vault_cmd` / `services::vault_service`)
+
+Optional `AppConfig` field:
+- `vaultApiUrl?: string` (in `config.json`, default `""`; must be empty or start with `https://` / `http://`; remote plain `http://` is rejected at login, allowing `https://` and loopback `http://localhost`, `http://127.0.0.1`, `http://[::1]`).
+
+Session storage:
+- Active cookie stays in RAM (`tauri::State<VaultState>`).
+- Optional "Ghi nhớ phiên" persists `{ apiUrl, cookie }` in Windows Credential Manager (`WinKit/2FAVaultSession`, `CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`), never in plaintext JSON on disk.
+- HTTP `401` on any authenticated Vault request automatically clears the in-memory session cookie.
+
+| Command Name | JS `invoke` Args | Rust Return Type |
+|---|---|---|
+| `vault_get_status` | `{}` | `Result<VaultSessionStatus, String>` |
+| `vault_try_restore_session` | `{}` | `Result<VaultSessionStatus, String>` |
+| `vault_login` | `{ apiUrl, pin, remember }` | `Result<VaultSessionStatus, String>` |
+| `vault_logout` | `{ forgetRemembered }` | `Result<VaultSessionStatus, String>` |
+| `vault_list_accounts` | `{ trash }` | `Result<serde_json::Value, String>` |
+| `vault_refresh_totps` | `{ items, unixSeconds? }` | `Result<HashMap<String, TotpCodeDto>, String>` |
+| `vault_create_account` | `{ account }` | `Result<serde_json::Value, String>` |
+| `vault_update_account` | `{ id, account }` | `Result<serde_json::Value, String>` |
+| `vault_delete_account` | `{ id, hard }` | `Result<serde_json::Value, String>` |
+| `vault_restore_account` | `{ id }` | `Result<serde_json::Value, String>` |
+| `vault_mark_checked` | `{ id }` | `Result<serde_json::Value, String>` |
+| `vault_get_account_qr` | `{ id }` | `Result<serde_json::Value, String>` |
+| `vault_list_spaces` | `{}` | `Result<Vec<Space>, String>` |
+| `vault_create_space` | `{ input }` | `Result<Space, String>` |
+| `vault_delete_space` | `{ id }` | `Result<serde_json::Value, String>` |
+| `vault_generate_password` | `{ opts }` | `Result<GeneratedPasswordDto, String>` |
+| `vault_parse_otpauth` | `{ uri }` | `Result<ParsedOtpAuthDto, String>` |
+| `vault_build_otpauth_uri` | `{ email, secret, serviceType, otp }` | `Result<UriDto, String>` |
+| `vault_export_archive` | `{ passphrase, includeTrash }` | `Result<ArchiveExportDto, String>` |
+| `vault_decrypt_archive` | `{ archiveJson, passphrase }` | `Result<ArchiveDecryptDto, String>` |
+| `vault_import_accounts` | `{ accounts }` | `Result<ImportResultDto, String>` |

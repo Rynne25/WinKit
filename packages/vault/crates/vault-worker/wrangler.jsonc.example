@@ -1,0 +1,30 @@
+{
+  "name": "gmail-2fa-vault-rs",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "YOUR_DOMAIN/*",
+      "zone_id": "YOUR_ZONE_ID"
+    }
+  ],
+  "build": {
+    "command": "worker-build --release"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "../vault-web/dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gmail-2fa-vault-rs-db",
+      "database_id": "YOUR_D1_DATABASE_ID"
+    }
+  ]
+}
