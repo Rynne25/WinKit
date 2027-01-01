@@ -11,3 +11,5 @@ pub mod tools_service;
 pub mod tweak_service;
 pub mod vault_service;
 pub mod winget_service;
+pub mod activation_service;
+pub mod office_service;

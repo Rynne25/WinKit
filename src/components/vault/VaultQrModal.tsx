@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Copy, Loader2, QrCode, X } from "lucide-react";
 import { vaultClient } from "../../services/vaultClient";
@@ -46,13 +47,24 @@ export function VaultQrModal({ account, onClose, onCopySecret }: VaultQrModalPro
     };
   }, [account]);
 
+  useEffect(() => {
+    if (!account) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [account, onClose]);
+
   const handleCopy = (kind: "uri" | "secret", value: string) => {
     onCopySecret(value, kind === "uri" ? "URI otpauth" : "khóa secret");
     setCopiedField(kind);
     window.setTimeout(() => setCopiedField(null), 1600);
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {account ? (
         <div
@@ -179,6 +191,7 @@ export function VaultQrModal({ account, onClose, onCopySecret }: VaultQrModalPro
           </motion.div>
         </div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

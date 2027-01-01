@@ -104,10 +104,10 @@ export function useActionRunner({
   const applyTweaks = useCallback(
     async (batch: TweakItem[], createRestorePoint: boolean) => {
       setBusyAction("tweaks");
+      clearTweaks();
       jobs.expandDrawer();
       try {
         await tauriClient.runTweaks(batch, createRestorePoint);
-        clearTweaks();
         if (catalog) void refreshStatuses(catalog);
         void loadHistory();
       } catch (err) {
@@ -168,29 +168,13 @@ export function useActionRunner({
     async (tweak: TweakItem) => {
       jobs.expandDrawer();
       try {
-        const res = await tauriClient.revertTweak(tweak);
-        jobs.pushManualEvent({
-          jobId: `rev-${Date.now()}`,
-          itemId: tweak.id,
-          itemName: tweak.name,
-          kind: "tweak",
-          status: res.success ? "reverted" : "error",
-          percent: 100,
-          message: res.message,
-        });
+        await tauriClient.revertTweak(tweak);
         if (catalog) void refreshStatuses(catalog);
         void loadHistory();
       } catch (err) {
-        jobs.pushManualEvent({
-          jobId: `rev-err-${Date.now()}`,
-          itemId: tweak.id,
-          itemName: tweak.name,
-          kind: "tweak",
-          status: "error",
-          percent: 100,
-          message: "Không thể hoàn tác mục tối ưu này.",
-          error: err instanceof Error ? err.message : "Đã xảy ra lỗi.",
-        });
+        const msg = err instanceof Error ? err.message : "Đã xảy ra lỗi.";
+        // Backend already emits the error event on its jobId; only refresh state here.
+        if (!msg) return;
       }
     },
     [jobs, catalog, refreshStatuses, loadHistory]

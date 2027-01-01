@@ -35,6 +35,15 @@ pub async fn run_tool(
         ToolAction::ResetNetwork => reset_network().await,
         ToolAction::BackupDrivers => backup_drivers(target_path).await,
         ToolAction::RestoreDrivers => restore_drivers(target_path).await,
+        ToolAction::ActivateWindows => {
+            super::activation_service::activate_os(app, job_id, &tool.id, &tool.name).await
+        }
+        ToolAction::ActivateOffice => {
+            super::activation_service::activate_office_suite(app, job_id, &tool.id, &tool.name).await
+        }
+        ToolAction::CheckActivationStatus => {
+            super::activation_service::check_all_activation_status(app, job_id, &tool.id, &tool.name).await
+        }
     };
 
     match &result {

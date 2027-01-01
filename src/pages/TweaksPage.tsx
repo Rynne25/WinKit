@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Check, Loader2, RotateCw, SlidersHorizontal } from "lucide-react";
+import { Check, Loader2, RotateCcw, RotateCw, SlidersHorizontal } from "lucide-react";
 import type { TweakItem, TweakRisk } from "../types/contracts";
 import { GlassCard } from "../components/GlassCard";
 import { SearchBar } from "../components/SearchBar";
@@ -15,6 +16,7 @@ interface TweaksPageProps {
   onSelectSafe: (ids: string[]) => void;
   onClearSelection: () => void;
   onRequestApply: (items: TweakItem[]) => void;
+  onRevertTweak?: (tweak: TweakItem) => void | Promise<void>;
   applying: boolean;
 }
 
@@ -39,11 +41,23 @@ export function TweaksPage({
   onSelectSafe,
   onClearSelection,
   onRequestApply,
+  onRevertTweak,
   applying,
 }: TweaksPageProps) {
   const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(ALL_CATEGORY);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
+
+  const handleRevert = async (tweak: TweakItem) => {
+    if (!onRevertTweak || revertingId) return;
+    setRevertingId(tweak.id);
+    try {
+      await onRevertTweak(tweak);
+    } finally {
+      setRevertingId(null);
+    }
+  };
 
   const categories = useMemo(() => {
     const uniq = Array.from(new Set(tweaks.map((t) => t.category)));
@@ -159,11 +173,34 @@ export function TweaksPage({
           description="Thử từ khóa khác hoặc chọn nhóm khác."
         />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-stretch">
+        <div
+          className={`grid grid-cols-1 xl:grid-cols-2 gap-3 items-stretch ${
+            selectedItems.length > 0 ? "pb-20" : "pb-4"
+          }`}
+        >
           {filtered.map((tweak) => {
             const selected = selectedIds.has(tweak.id);
             const applied = Boolean(appliedMap[tweak.id]);
+            const switchOn = applied || selected;
             const riskMeta = RISK_META[tweak.risk];
+            const isReverting = revertingId === tweak.id;
+
+            const switchBg = selected
+              ? "var(--accent-bg)"
+              : applied
+              ? "var(--status-success-dot)"
+              : "var(--surface-subtle)";
+            const switchBorder = selected
+              ? "var(--accent-bg)"
+              : applied
+              ? "var(--status-success-dot)"
+              : "var(--border-strong)";
+            const thumbBg = selected
+              ? "var(--accent-fg)"
+              : applied
+              ? "#0b0d12"
+              : "var(--text-tertiary)";
+            const checkColor = selected ? "var(--accent-bg)" : "#ffffff";
 
             return (
               <GlassCard
@@ -180,34 +217,52 @@ export function TweaksPage({
                     onToggleSelect(tweak.id);
                   }
                 }}
-                className="h-full px-4 py-3.5 flex items-center justify-between gap-3.5 select-none"
+                className="h-full px-4 py-3.5 flex items-start justify-between gap-3.5 select-none"
               >
-                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   <span
                     aria-hidden="true"
-                    className="h-[22px] w-10 rounded-full flex items-center p-[2px] shrink-0 transition-[background-color,border-color] duration-150"
+                    className="mt-0.5 h-[22px] w-10 rounded-full flex items-center p-[2px] shrink-0 transition-[background-color,border-color] duration-150"
                     style={{
-                      backgroundColor: selected ? "var(--accent-bg)" : "var(--surface-subtle)",
-                      border: `1px solid ${selected ? "var(--accent-bg)" : "var(--border-strong)"}`,
+                      backgroundColor: switchBg,
+                      border: `1px solid ${switchBorder}`,
                     }}
                   >
                     <span
                       className="h-4 w-4 rounded-full flex items-center justify-center transition-transform duration-150"
                       style={{
-                        backgroundColor: selected ? "var(--accent-fg)" : "var(--text-tertiary)",
-                        color: "var(--accent-bg)",
-                        transform: selected ? "translateX(18px)" : "translateX(0px)",
+                        backgroundColor: thumbBg,
+                        color: checkColor,
+                        transform: switchOn ? "translateX(18px)" : "translateX(0px)",
                       }}
                     >
-                      {selected ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
+                      {switchOn ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
                     </span>
                   </span>
 
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[15px] font-semibold truncate">{tweak.name}</span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="text-[15px] font-semibold leading-snug">{tweak.name}</span>
                       {applied ? (
-                        <StatusBadge tone="success" label="Đang bật" className="!py-0 !px-2 !text-[11px]" />
+                        <StatusBadge
+                          tone="success"
+                          label="Đã bật"
+                          className="!py-0 !px-2 !text-[11px]"
+                        />
+                      ) : null}
+                      {selected && !applied ? (
+                        <StatusBadge
+                          tone="neutral"
+                          label="Chờ áp dụng"
+                          className="!py-0 !px-2 !text-[11px]"
+                        />
+                      ) : null}
+                      {selected && applied ? (
+                        <StatusBadge
+                          tone="warning"
+                          label="Chạy lại"
+                          className="!py-0 !px-2 !text-[11px]"
+                        />
                       ) : null}
                     </div>
                     <div
@@ -219,26 +274,45 @@ export function TweaksPage({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {tweak.rebootRequired ? (
-                    <span
-                      title="Cần khởi động lại"
-                      aria-label="Cần khởi động lại"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-tertiary)]"
-                    >
-                      <RotateCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <div className="flex flex-col items-end gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    {tweak.rebootRequired ? (
+                      <span
+                        title="Cần khởi động lại"
+                        aria-label="Cần khởi động lại"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+                      >
+                        <RotateCw className="h-3 w-3" strokeWidth={1.75} />
+                      </span>
+                    ) : null}
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: riskMeta.dot }}
+                      />
+                      {riskMeta.label}
                     </span>
+                  </div>
+
+                  {applied && onRevertTweak && tweak.kind !== "appx" ? (
+                    <button
+                      type="button"
+                      className="btn-ghost !h-6.5 !px-2 !text-[11.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      disabled={isReverting || applying}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleRevert(tweak);
+                      }}
+                    >
+                      {isReverting ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+                      )}
+                      <span>{isReverting ? "Đang hoàn tác..." : "Hoàn tác"}</span>
+                    </button>
                   ) : null}
-                  <span
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: riskMeta.dot }}
-                    />
-                    {riskMeta.label}
-                  </span>
                 </div>
               </GlassCard>
             );
@@ -246,43 +320,51 @@ export function TweaksPage({
         </div>
       )}
 
-      <AnimatePresence>
-        {selectedItems.length > 0 ? (
-          <motion.div
-            key="tweaks-action-bar"
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
-            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-            className="sticky bottom-3 z-20 flex justify-center pointer-events-none"
-          >
-            <div className="pointer-events-auto glass-sheet rounded-xl px-3.5 py-2 flex items-center gap-3.5">
-              <span className="text-[12.5px] font-medium tabular-nums">
-                Đã chọn {selectedItems.length}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  className="btn-ghost !h-7.5 !text-[12px]"
-                  onClick={onClearSelection}
-                  disabled={applying}
+      {typeof document !== "undefined"
+        ? createPortal(
+            <AnimatePresence>
+              {selectedItems.length > 0 ? (
+                <motion.div
+                  key="tweaks-action-bar"
+                  initial={reduceMotion ? { opacity: 0, x: "-50%" } : { opacity: 0, y: 14, x: "-50%" }}
+                  animate={reduceMotion ? { opacity: 1, x: "-50%" } : { opacity: 1, y: 0, x: "-50%" }}
+                  exit={reduceMotion ? { opacity: 0, x: "-50%" } : { opacity: 0, y: 12, x: "-50%" }}
+                  transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                  className="fixed bottom-5 z-40 pointer-events-none max-w-[calc(100vw-2rem)]"
+                  style={{
+                    left: "calc(var(--sidebar-width) + (100vw - var(--sidebar-width)) / 2)",
+                  }}
                 >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary !h-7.5 !text-[12px]"
-                  onClick={() => onRequestApply(selectedItems)}
-                  disabled={applying}
-                >
-                  {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  <span>{applying ? "Đang áp dụng..." : "Áp dụng"}</span>
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+                  <div className="pointer-events-auto glass-sheet rounded-xl px-4 py-2 flex items-center gap-3.5 shadow-xl border border-[var(--border-strong)]">
+                    <span className="text-[12.5px] font-medium tabular-nums whitespace-nowrap">
+                      Đã chọn {selectedItems.length}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="btn-ghost !h-7.5 !text-[12px]"
+                        onClick={onClearSelection}
+                        disabled={applying}
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary !h-7.5 !text-[12px]"
+                        onClick={() => onRequestApply(selectedItems)}
+                        disabled={applying}
+                      >
+                        {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                        <span>{applying ? "Đang áp dụng..." : "Áp dụng"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

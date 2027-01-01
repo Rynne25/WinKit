@@ -7,10 +7,10 @@ use tauri::Manager;
 fn apply_native_vibrancy(window: &tauri::WebviewWindow) {
     #[cfg(target_os = "windows")]
     {
-        // Try Acrylic first with a deep obsidian tint (Windows 10/11 SWCA uses RGBA;
-        // Windows 11 22H2+ maps to DWMSBT_TRANSIENTWINDOW), then fall back to dark Mica.
-        if window_vibrancy::apply_acrylic(window, Some((8, 9, 12, 165))).is_err() {
-            let _ = window_vibrancy::apply_mica(window, Some(true));
+        // Prefer native Mica on Windows 11 for smooth 60/120fps WebView2 compositing;
+        // fall back to Acrylic on older Windows builds without Mica support.
+        if window_vibrancy::apply_mica(window, Some(true)).is_err() {
+            let _ = window_vibrancy::apply_acrylic(window, Some((8, 9, 12, 185)));
         }
     }
     #[cfg(not(target_os = "windows"))]
@@ -40,6 +40,9 @@ pub fn run() {
             commands::runtimes_cmd::get_detected_hardware,
             commands::runtimes_cmd::run_runtimes,
             commands::tools_cmd::run_tool,
+            commands::tools_cmd::activate_windows,
+            commands::tools_cmd::activate_office,
+            commands::tools_cmd::check_activation_status,
             commands::history_cmd::get_history,
             commands::history_cmd::create_restore_point,
             commands::preset_cmd::export_preset,
@@ -65,6 +68,27 @@ pub fn run() {
             commands::vault_cmd::vault_export_archive,
             commands::vault_cmd::vault_decrypt_archive,
             commands::vault_cmd::vault_import_accounts,
+            commands::vault_cmd::vault_save_api_url,
+            commands::vault_cmd::vault_change_pin,
+            commands::vault_cmd::vault_get_account_versions,
+            commands::vault_cmd::vault_import_bulk,
+            commands::vault_cmd::vault_bulk_action,
+            commands::vault_cmd::vault_export_data,
+            commands::vault_cmd::vault_get_health_report,
+            commands::vault_cmd::vault_get_duplicates,
+            commands::vault_cmd::vault_get_audit,
+            commands::vault_cmd::vault_list_snapshots,
+            commands::vault_cmd::vault_create_snapshot,
+            commands::vault_cmd::vault_delete_snapshot,
+            commands::vault_cmd::vault_create_share,
+            commands::vault_cmd::vault_consume_share,
+            commands::vault_cmd::vault_get_settings,
+            commands::vault_cmd::vault_update_prefs,
+            commands::vault_cmd::vault_update_duress,
+            commands::vault_cmd::vault_update_telegram,
+            commands::vault_cmd::vault_test_telegram,
+            commands::vault_cmd::vault_decode_migration,
+            commands::vault_cmd::vault_encode_migration,
         ])
         .run(tauri::generate_context!())
         .expect("error while running WinKit application");

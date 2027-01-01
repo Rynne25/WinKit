@@ -11,11 +11,12 @@ use uuid::Uuid;
 
 use crate::models::catalog::{AppItem, RuntimeItem};
 use crate::models::job::{ActionResult, JobItemResult, JobKind, JobStatus};
-use crate::services::job_emitter;
+use crate::services::{job_emitter, office_service};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const WINGET_LIST_TIMEOUT_SECS: u64 = 45;
-const INSTALL_TIMEOUT_SECS: u64 = 600;
+const INSTALL_TIMEOUT_SECS: u64 = 900;
+const HEAVY_INSTALL_TIMEOUT_SECS: u64 = 2400;
 const DOWNLOAD_TIMEOUT_SECS: u64 = 180;
 const APP_INSTALLER_URL: &str = "https://aka.ms/getwinget";
 const VCLIBS_URL: &str = "https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx";
@@ -41,6 +42,10 @@ pub async fn get_installed_apps_status(apps: &[AppItem]) -> Result<HashMap<Strin
 
     let mut status_map = HashMap::with_capacity(apps.len());
     for app in apps {
+        if let Some(office_installed) = office_service::detect_installed_office_edition(app) {
+            status_map.insert(app.id.clone(), office_installed);
+            continue;
+        }
         let id_lower = app.winget_id.to_ascii_lowercase();
         let found = installed_tokens.contains(id_lower.as_str()) || combined.contains(&id_lower);
         status_map.insert(app.id.clone(), found);
@@ -123,6 +128,9 @@ pub async fn install_winget(app: &AppHandle) -> Result<ActionResult, String> {
 }
 
 pub async fn install_single_app(app: &AppHandle, job_id: &str, item: &AppItem) -> JobItemResult {
+    if let Some(spec) = office_service::resolve_office_profile(item) {
+        return office_service::install_office_with_odt(app, job_id, item, &spec).await;
+    }
     install_package_common(
         app, job_id, &item.id, &item.name, JobKind::App,
         Some(item.winget_id.as_str()), item.download_url.as_deref(), item.silent_args.as_deref(),
@@ -152,7 +160,12 @@ async fn install_package_common(
 
     if let Some(pkg_id) = winget_id.filter(|s| !s.trim().is_empty()) {
         job_emitter::emit_running(app, job_id, item_id, item_name, kind.clone(), 45, format!("Đang tải và cài đặt {item_name}..."));
-        match run_winget_install(pkg_id).await {
+        let timeout_secs = if is_heavy_package(pkg_id) {
+            HEAVY_INSTALL_TIMEOUT_SECS
+        } else {
+            INSTALL_TIMEOUT_SECS
+        };
+        match run_winget_install(pkg_id, timeout_secs).await {
             Ok((status, msg, detail)) => {
                 job_emitter::emit_done(app, job_id, item_id, item_name, kind, status.clone(), &msg, detail.clone());
                 return JobItemResult { item_id: item_id.to_string(), item_name: item_name.to_string(), status, message: msg, error: detail };
@@ -184,7 +197,7 @@ async fn install_package_common(
     JobItemResult { item_id: item_id.to_string(), item_name: item_name.to_string(), status: JobStatus::Error, message: msg, error: detail }
 }
 
-async fn run_winget_install(pkg_id: &str) -> Result<(JobStatus, String, Option<String>), String> {
+async fn run_winget_install(pkg_id: &str, timeout_secs: u64) -> Result<(JobStatus, String, Option<String>), String> {
     let mut cmd = Command::new("winget");
     cmd.args([
         "install", "--id", pkg_id, "--exact", "--silent",
@@ -193,7 +206,7 @@ async fn run_winget_install(pkg_id: &str) -> Result<(JobStatus, String, Option<S
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
 
-    let output = timeout(Duration::from_secs(INSTALL_TIMEOUT_SECS), cmd.output())
+    let output = timeout(Duration::from_secs(timeout_secs), cmd.output())
         .await
         .map_err(|_| "Quá thời gian chờ cài đặt.".to_string())?
         .map_err(|err| format!("Không thể chạy trình cài đặt: {err}"))?;
@@ -279,4 +292,12 @@ async fn is_winget_available() -> bool {
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
     matches!(timeout(Duration::from_secs(8), cmd.output()).await, Ok(Ok(out)) if out.status.success())
+}
+
+fn is_heavy_package(pkg_id: &str) -> bool {
+    let lower = pkg_id.to_ascii_lowercase();
+    lower.contains("office")
+        || lower.contains("visualstudio")
+        || lower.contains("androidstudio")
+        || lower.contains("cuda")
 }

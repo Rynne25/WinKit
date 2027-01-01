@@ -58,8 +58,9 @@ fn validate_and_normalize(mut cfg: AppConfig, source: String) -> Result<AppConfi
         .catalog_timeout_seconds
         .clamp(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS);
     let trimmed_vault_url = cfg.vault_api_url.trim().trim_end_matches('/').to_string();
-    if !trimmed_vault_url.is_empty()
-        && !(trimmed_vault_url.starts_with("https://") || trimmed_vault_url.starts_with("http://"))
+    if !(trimmed_vault_url.is_empty()
+        || trimmed_vault_url.starts_with("https://")
+        || trimmed_vault_url.starts_with("http://"))
     {
         return Err(format!(
             "Đường dẫn vaultApiUrl trong config.json không hợp lệ: {}",

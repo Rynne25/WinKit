@@ -34,10 +34,10 @@
   --titlebar-height: 42px;
   --sidebar-width: 244px;
 
-  /* Glass optics */
-  --glass-blur-card: blur(30px) saturate(172%);
-  --glass-blur-chrome: blur(32px) saturate(174%);
-  --glass-blur-overlay: blur(38px) saturate(182%);
+  /* Glass optics (tuned for smooth 60/120fps WebView2 compositing) */
+  --glass-blur-card: none;
+  --glass-blur-chrome: blur(12px) saturate(135%);
+  --glass-blur-overlay: blur(16px) saturate(145%);
 
   /* Light Theme — Airy Monochrome Frosted Glass (≥4.5:1 text contrast) */
   --mica-base: rgba(240, 241, 244, 0.72);

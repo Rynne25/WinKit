@@ -49,9 +49,37 @@ export function App() {
     clearRuntimes: runtimeSel.clear,
   });
 
-  const [activePage, setActivePage] = useState<NavPageId>("overview");
+  const [activePage, setActivePage] = useState<NavPageId>(() => {
+    try {
+      const saved = window.localStorage.getItem("winkit_active_page_v1");
+      const validPages: NavPageId[] = [
+        "overview",
+        "apps",
+        "tweaks",
+        "runtimes",
+        "tools",
+        "presets",
+        "vault",
+        "history",
+      ];
+      if (saved && validPages.includes(saved as NavPageId)) {
+        return saved as NavPageId;
+      }
+    } catch {
+      // Ignore storage access errors in restricted webview contexts.
+    }
+    return "overview";
+  });
   const [allowWithoutWinget, setAllowWithoutWinget] = useState(false);
   const [pendingTweaks, setPendingTweaks] = useState<TweakItem[] | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("winkit_active_page_v1", activePage);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [activePage]);
 
   // Preview mode URL params (?page=...&drawer=1&modal=1) are compiled out in production builds.
   useEffect(() => {
@@ -131,11 +159,11 @@ export function App() {
   );
 
   const handleConfirmTweaks = useCallback(
-    async (createRestorePoint: boolean) => {
+    (createRestorePoint: boolean) => {
       if (!pendingTweaks) return;
       const batch = pendingTweaks;
-      await runner.applyTweaks(batch, createRestorePoint);
       setPendingTweaks(null);
+      void runner.applyTweaks(batch, createRestorePoint);
     },
     [pendingTweaks, runner.applyTweaks]
   );
@@ -244,6 +272,7 @@ export function App() {
                       onSelectSafe={tweakSel.selectMany}
                       onClearSelection={tweakSel.clear}
                       onRequestApply={(items) => setPendingTweaks(items)}
+                      onRevertTweak={runner.revertTweak}
                       applying={runner.busyAction === "tweaks"}
                     />
                   ) : null}

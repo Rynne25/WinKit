@@ -1,4 +1,7 @@
 use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -8,7 +11,13 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use vault_core::models::{AccountUpsertRequest, OtpConfig, ServiceType, Space, SpaceInput};
+use vault_core::migration::{
+    decode_google_auth_migration, encode_google_auth_migration, MigratedOtpEntry,
+};
+use vault_core::models::{
+    AccountUpsertRequest, BulkActionKind, BulkActionRequest, OtpConfig, SecurityPrefs,
+    ServiceType, ShareCreateRequest, Space, SpaceInput, TelegramConfig,
+};
 use vault_core::security::{
     decrypt_vault_archive, encrypt_vault_archive, estimate_password_strength,
     generate_password_from_entropy, PasswordOptions, VaultArchive,
@@ -16,21 +25,41 @@ use vault_core::security::{
 use vault_core::totp::{build_otpauth_uri, generate_otp, parse_otpauth_uri};
 
 use crate::services::config_service;
+use crate::services::snapshot_store;
 
 pub const AUTO_LOCK_SECONDS: u64 = 300;
+const VAULT_SETTINGS_FILE: &str = "vault_settings.json";
 const CRED_TARGET: &str = "WinKit/2FAVaultSession";
 const CRED_USERNAME: &str = "WinKit";
 const MAX_CRED_BLOB_BYTES: usize = 2560;
 const REQUEST_TIMEOUT_SECONDS: u64 = 15;
 const CONNECT_TIMEOUT_SECONDS: u64 = 10;
 
-#[derive(Debug, Clone, Default)]
+static VAULT_SETTINGS_LOCK: Mutex<()> = Mutex::new(());
+
+#[derive(Debug, Clone)]
 struct VaultSession {
     active_url: String,
     cookie: Option<String>,
     is_decoy: bool,
     remembered: bool,
     server_time: i64,
+    session_expires_at: Option<i64>,
+    auto_lock_seconds: u64,
+}
+
+impl Default for VaultSession {
+    fn default() -> Self {
+        Self {
+            active_url: String::new(),
+            cookie: None,
+            is_decoy: false,
+            remembered: false,
+            server_time: 0,
+            session_expires_at: None,
+            auto_lock_seconds: AUTO_LOCK_SECONDS,
+        }
+    }
 }
 
 pub struct VaultState {
@@ -71,19 +100,30 @@ impl VaultState {
         guard.is_decoy = false;
         guard.remembered = false;
         guard.server_time = 0;
+        guard.session_expires_at = None;
+        guard.auto_lock_seconds = AUTO_LOCK_SECONDS;
+    }
+
+    fn set_auto_lock_minutes(&self, minutes: u32) {
+        let secs = (minutes.clamp(1, 120) as u64) * 60;
+        let mut guard = self.lock_session();
+        guard.auto_lock_seconds = secs;
     }
 
     fn status_snapshot(&self, configured_url: String) -> VaultSessionStatus {
         let guard = self.lock_session();
         let has_saved = guard.remembered || has_remembered_credential();
+        let has_cookie = guard.cookie.is_some();
         VaultSessionStatus {
             configured_url,
             active_url: guard.active_url.clone(),
-            authenticated: guard.cookie.is_some() && !guard.active_url.is_empty(),
+            authenticated: has_cookie && !guard.active_url.is_empty(),
+            has_cookie,
             is_decoy: guard.is_decoy,
             remembered: has_saved,
             server_time: guard.server_time,
-            auto_lock_seconds: AUTO_LOCK_SECONDS,
+            session_expires_at: guard.session_expires_at,
+            auto_lock_seconds: guard.auto_lock_seconds,
         }
     }
 
@@ -106,10 +146,46 @@ pub struct VaultSessionStatus {
     pub configured_url: String,
     pub active_url: String,
     pub authenticated: bool,
+    pub has_cookie: bool,
     pub is_decoy: bool,
     pub remembered: bool,
     pub server_time: i64,
+    pub session_expires_at: Option<i64>,
     pub auto_lock_seconds: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveApiUrlDto {
+    pub ok: bool,
+    pub configured_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MigratedOtpEntryDto {
+    pub name: String,
+    pub issuer: String,
+    pub secret: String,
+    pub otp: OtpConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MigratedOtpEntryInput {
+    pub name: String,
+    #[serde(default)]
+    pub issuer: String,
+    pub secret: String,
+    #[serde(default)]
+    pub otp: OtpConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct VaultSettingsFile {
+    #[serde(default)]
+    api_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -187,6 +263,8 @@ struct LoginResponseBody {
     is_decoy: bool,
     #[serde(default)]
     server_time: i64,
+    #[serde(default, alias = "expiresAt")]
+    session_expires_at: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -198,6 +276,8 @@ struct AuthStatusBody {
     is_decoy: bool,
     #[serde(default)]
     server_time: i64,
+    #[serde(default, alias = "expiresAt")]
+    session_expires_at: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -217,10 +297,114 @@ struct WorkerErrorBody {
     message: Option<String>,
 }
 
+fn vault_settings_path() -> Result<PathBuf, String> {
+    Ok(snapshot_store::data_dir()?.join(VAULT_SETTINGS_FILE))
+}
+
+fn atomic_write_settings_json(path: &Path, settings: &VaultSettingsFile) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "Đường dẫn tệp cài đặt Vault không hợp lệ.".to_string())?;
+    if !parent.exists() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Không thể tạo thư mục cài đặt Vault: {e}"))?;
+    }
+
+    let serialized = serde_json::to_vec_pretty(settings)
+        .map_err(|e| format!("Không thể mã hóa cài đặt Vault: {e}"))?;
+
+    let tmp_name = format!(
+        ".{}.{}.tmp",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("vault_settings"),
+        Uuid::new_v4()
+    );
+    let tmp_path = parent.join(tmp_name);
+
+    {
+        let mut file = fs::File::create(&tmp_path)
+            .map_err(|e| format!("Không thể tạo tệp tạm cài đặt Vault: {e}"))?;
+        file.write_all(&serialized)
+            .map_err(|e| format!("Không thể ghi tệp tạm cài đặt Vault: {e}"))?;
+        file.sync_all()
+            .map_err(|e| format!("Không thể đồng bộ cài đặt Vault xuống ổ đĩa: {e}"))?;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if path.exists() {
+            let backup = parent.join(format!(
+                ".{}.bak",
+                path.file_name().and_then(|n| n.to_str()).unwrap_or("vault_settings")
+            ));
+            let _ = fs::remove_file(&backup);
+            fs::rename(path, &backup)
+                .map_err(|e| format!("Không thể xoay vòng tệp cài đặt Vault cũ: {e}"))?;
+            if let Err(err) = fs::rename(&tmp_path, path) {
+                let _ = fs::rename(&backup, path);
+                let _ = fs::remove_file(&tmp_path);
+                return Err(format!("Không thể cập nhật tệp cài đặt Vault: {err}"));
+            }
+            let _ = fs::remove_file(&backup);
+            return Ok(());
+        }
+        fs::rename(&tmp_path, path).map_err(|e| {
+            let _ = fs::remove_file(&tmp_path);
+            format!("Không thể cập nhật tệp cài đặt Vault: {e}")
+        })
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    fs::rename(&tmp_path, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        format!("Không thể cập nhật tệp cài đặt Vault: {e}")
+    })
+}
+
+fn load_vault_settings_from_path(path: &Path) -> VaultSettingsFile {
+    if !path.is_file() {
+        return VaultSettingsFile::default();
+    }
+    let Ok(raw) = fs::read_to_string(path) else {
+        return VaultSettingsFile::default();
+    };
+    serde_json::from_str::<VaultSettingsFile>(&raw).unwrap_or_default()
+}
+
+fn save_vault_settings_to_path(path: &Path, api_url: &str) -> Result<(), String> {
+    let settings = VaultSettingsFile {
+        api_url: api_url.trim().trim_end_matches('/').to_string(),
+    };
+    atomic_write_settings_json(path, &settings)
+}
+
+fn load_vault_settings_api_url() -> String {
+    let _guard = VAULT_SETTINGS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(path) = vault_settings_path() else {
+        return String::new();
+    };
+    load_vault_settings_from_path(&path).api_url
+}
+
+fn persist_vault_settings_api_url(api_url: &str) -> Result<(), String> {
+    let _guard = VAULT_SETTINGS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let path = vault_settings_path()?;
+    save_vault_settings_to_path(&path, api_url)
+}
+
+pub fn resolve_configured_url_from(settings_url: &str, config_url: &str) -> String {
+    let s = settings_url.trim().trim_end_matches('/');
+    if !s.is_empty() {
+        return s.to_string();
+    }
+    config_url.trim().trim_end_matches('/').to_string()
+}
+
 fn configured_vault_url() -> String {
-    config_service::load_config()
+    let settings_url = load_vault_settings_api_url();
+    let config_url = config_service::load_config()
         .map(|c| c.vault_api_url)
-        .unwrap_or_default()
+        .unwrap_or_default();
+    resolve_configured_url_from(&settings_url, &config_url)
 }
 
 fn now_unix_seconds() -> u64 {
@@ -345,6 +529,10 @@ pub fn validate_path_id(id: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
+pub fn validate_path_segment(seg: &str) -> Result<String, String> {
+    validate_path_id(seg)
+}
+
 pub fn extract_session_cookie(headers: &HeaderMap) -> Option<String> {
     let mut fallback: Option<String> = None;
 
@@ -401,12 +589,12 @@ fn extract_error_message(status: StatusCode, body: &str) -> String {
     }
 }
 
-async fn send_authed_json(
+async fn send_authed_raw(
     state: &VaultState,
     method: Method,
     path_and_query: &str,
     body: Option<serde_json::Value>,
-) -> Result<serde_json::Value, String> {
+) -> Result<(HeaderMap, serde_json::Value), String> {
     let (base_url, cookie) = state.active_credentials()?;
     let url = format!("{base_url}{path_and_query}");
 
@@ -417,6 +605,7 @@ async fn send_authed_json(
 
     let response = req.send().await.map_err(map_reqwest_error)?;
     let status = response.status();
+    let headers = response.headers().clone();
     let text = response.text().await.map_err(map_reqwest_error)?;
 
     if status == StatusCode::UNAUTHORIZED {
@@ -428,12 +617,64 @@ async fn send_authed_json(
         return Err(extract_error_message(status, &text));
     }
 
-    if text.trim().is_empty() {
-        return Ok(serde_json::json!({ "ok": true }));
+    let json = if text.trim().is_empty() {
+        serde_json::json!({ "ok": true })
+    } else {
+        serde_json::from_str(&text)
+            .map_err(|e| format!("Phản hồi JSON từ Vault không hợp lệ: {e}"))?
+    };
+
+    Ok((headers, json))
+}
+
+async fn send_authed_json(
+    state: &VaultState,
+    method: Method,
+    path_and_query: &str,
+    body: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let (_, json) = send_authed_raw(state, method, path_and_query, body).await?;
+    Ok(json)
+}
+
+fn sync_auto_lock_from_settings_json(state: &VaultState, value: &serde_json::Value) {
+    if let Some(mins) = value
+        .get("prefs")
+        .and_then(|p| p.get("autoLockMinutes"))
+        .and_then(|v| v.as_u64())
+    {
+        state.set_auto_lock_minutes(mins.min(u32::MAX as u64) as u32);
+    }
+}
+
+async fn best_effort_sync_auto_lock(state: &VaultState) {
+    let (base_url, cookie, is_decoy) = {
+        let guard = state.lock_session();
+        if guard.active_url.is_empty() || guard.is_decoy {
+            return;
+        }
+        let Some(c) = guard.cookie.clone() else {
+            return;
+        };
+        (guard.active_url.clone(), c, guard.is_decoy)
+    };
+    if is_decoy {
+        return;
     }
 
-    serde_json::from_str(&text)
-        .map_err(|e| format!("Phản hồi JSON từ Vault không hợp lệ: {e}"))
+    let url = format!("{base_url}/api/settings");
+    let Ok(resp) = state.client.get(&url).header(COOKIE, cookie).send().await else {
+        return;
+    };
+    if !resp.status().is_success() {
+        return;
+    }
+    let Ok(text) = resp.text().await else {
+        return;
+    };
+    if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+        sync_auto_lock_from_settings_json(state, &json);
+    }
 }
 
 async fn send_authed_typed<T: DeserializeOwned>(
@@ -557,6 +798,20 @@ pub fn get_status(state: &VaultState) -> Result<VaultSessionStatus, String> {
     Ok(state.status_snapshot(configured_vault_url()))
 }
 
+pub fn save_api_url(api_url: String) -> Result<SaveApiUrlDto, String> {
+    let trimmed = api_url.trim();
+    if trimmed.is_empty() {
+        persist_vault_settings_api_url("")?;
+    } else {
+        let normalized = normalize_api_url(trimmed)?;
+        persist_vault_settings_api_url(&normalized)?;
+    }
+    Ok(SaveApiUrlDto {
+        ok: true,
+        configured_url: configured_vault_url(),
+    })
+}
+
 pub async fn try_restore_session(state: &VaultState) -> Result<VaultSessionStatus, String> {
     let configured = configured_vault_url();
     let Some(saved) = read_remembered_credential()? else {
@@ -613,7 +868,10 @@ pub async fn try_restore_session(state: &VaultState) -> Result<VaultSessionStatu
         guard.is_decoy = parsed.is_decoy;
         guard.remembered = true;
         guard.server_time = parsed.server_time;
+        guard.session_expires_at = parsed.session_expires_at;
     }
+
+    best_effort_sync_auto_lock(state).await;
 
     Ok(state.status_snapshot(configured))
 }
@@ -656,6 +914,7 @@ pub async fn login(
         .unwrap_or(LoginResponseBody {
             is_decoy: false,
             server_time: now_unix_millis(),
+            session_expires_at: None,
         });
 
     let mut stored_remembered = false;
@@ -669,6 +928,9 @@ pub async fn login(
         delete_remembered_credential();
     }
 
+    // Persist non-sensitive normalized Worker URL automatically on successful login.
+    let _ = persist_vault_settings_api_url(&normalized_url);
+
     {
         let mut guard = state.lock_session();
         guard.active_url = normalized_url;
@@ -676,9 +938,45 @@ pub async fn login(
         guard.is_decoy = parsed.is_decoy;
         guard.remembered = stored_remembered;
         guard.server_time = parsed.server_time;
+        guard.session_expires_at = parsed.session_expires_at;
+        guard.auto_lock_seconds = AUTO_LOCK_SECONDS;
+    }
+
+    if !parsed.is_decoy {
+        best_effort_sync_auto_lock(state).await;
     }
 
     Ok(state.status_snapshot(configured_vault_url()))
+}
+
+pub async fn change_pin(
+    state: &VaultState,
+    current_pin: String,
+    new_pin: String,
+) -> Result<serde_json::Value, String> {
+    let payload = serde_json::json!({
+        "currentPin": current_pin,
+        "newPin": new_pin,
+    });
+    let (headers, body) =
+        send_authed_raw(state, Method::POST, "/api/auth/change-pin", Some(payload)).await?;
+
+    if let Some(fresh_cookie) = extract_session_cookie(&headers) {
+        let (active_url, should_update_cred) = {
+            let mut guard = state.lock_session();
+            guard.cookie = Some(fresh_cookie.clone());
+            let remembered = guard.remembered;
+            (guard.active_url.clone(), remembered)
+        };
+        if (should_update_cred || has_remembered_credential()) && !active_url.is_empty() {
+            write_remembered_credential(&SavedCredential {
+                api_url: active_url,
+                cookie: fresh_cookie,
+            })?;
+        }
+    }
+
+    Ok(body)
 }
 
 pub async fn logout(
@@ -819,6 +1117,218 @@ pub async fn get_account_qr(state: &VaultState, id: String) -> Result<serde_json
         None,
     )
     .await
+}
+
+pub async fn get_account_versions(
+    state: &VaultState,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    let safe_id = validate_path_id(&id)?;
+    send_authed_json(
+        state,
+        Method::GET,
+        &format!("/api/accounts/{safe_id}/versions"),
+        None,
+    )
+    .await
+}
+
+pub async fn import_bulk(
+    state: &VaultState,
+    text: String,
+    tags: Vec<String>,
+    space_id: Option<String>,
+    replace_all: bool,
+) -> Result<serde_json::Value, String> {
+    let payload = serde_json::json!({
+        "text": text,
+        "tags": tags,
+        "spaceId": space_id,
+        "replaceAll": replace_all,
+    });
+    send_authed_json(state, Method::POST, "/api/accounts/import", Some(payload)).await
+}
+
+pub async fn bulk_action(
+    state: &VaultState,
+    ids: Vec<String>,
+    action: BulkActionKind,
+) -> Result<serde_json::Value, String> {
+    let req = BulkActionRequest { ids, action };
+    let payload = serde_json::to_value(&req)
+        .map_err(|e| format!("Không thể tuần tự hóa thao tác hàng loạt: {e}"))?;
+    send_authed_json(state, Method::POST, "/api/accounts/bulk", Some(payload)).await
+}
+
+pub async fn export_data(
+    state: &VaultState,
+    format: String,
+    template: Option<String>,
+    passphrase: Option<String>,
+    ids: Option<Vec<String>>,
+) -> Result<serde_json::Value, String> {
+    let payload = serde_json::json!({
+        "format": format,
+        "template": template.unwrap_or_default(),
+        "passphrase": passphrase.unwrap_or_default(),
+        "ids": ids.unwrap_or_default(),
+    });
+    send_authed_json(state, Method::POST, "/api/accounts/export", Some(payload)).await
+}
+
+pub async fn get_health_report(state: &VaultState) -> Result<serde_json::Value, String> {
+    send_authed_json(state, Method::GET, "/api/health-report", None).await
+}
+
+pub async fn get_duplicates(state: &VaultState) -> Result<serde_json::Value, String> {
+    send_authed_json(state, Method::GET, "/api/duplicates", None).await
+}
+
+pub async fn get_audit(state: &VaultState) -> Result<serde_json::Value, String> {
+    send_authed_json(state, Method::GET, "/api/audit", None).await
+}
+
+pub async fn list_snapshots(state: &VaultState) -> Result<serde_json::Value, String> {
+    send_authed_json(state, Method::GET, "/api/snapshots", None).await
+}
+
+pub async fn create_snapshot(state: &VaultState) -> Result<serde_json::Value, String> {
+    send_authed_json(state, Method::POST, "/api/snapshots", None).await
+}
+
+pub async fn delete_snapshot(state: &VaultState, id: String) -> Result<serde_json::Value, String> {
+    let safe_id = validate_path_id(&id)?;
+    send_authed_json(
+        state,
+        Method::DELETE,
+        &format!("/api/snapshots/{safe_id}"),
+        None,
+    )
+    .await
+}
+
+pub async fn create_share(
+    state: &VaultState,
+    input: ShareCreateRequest,
+) -> Result<serde_json::Value, String> {
+    let payload = serde_json::to_value(&input)
+        .map_err(|e| format!("Không thể tuần tự hóa yêu cầu chia sẻ: {e}"))?;
+    send_authed_json(state, Method::POST, "/api/shares", Some(payload)).await
+}
+
+pub async fn consume_share(state: &VaultState, token: String) -> Result<serde_json::Value, String> {
+    let safe_token = validate_path_segment(&token)?;
+    let (base_url, maybe_cookie) = {
+        let guard = state.lock_session();
+        (guard.active_url.clone(), guard.cookie.clone())
+    };
+    let resolved_base = if !base_url.is_empty() {
+        base_url
+    } else {
+        let cfg = configured_vault_url();
+        if cfg.is_empty() {
+            return Err("Chưa cấu hình URL máy chủ 2FA Vault.".to_string());
+        }
+        normalize_api_url(&cfg)?
+    };
+
+    let url = format!("{resolved_base}/api/shares/{safe_token}");
+    let mut req = state.client.get(&url);
+    let sent_cookie = maybe_cookie.is_some();
+    if let Some(cookie) = maybe_cookie {
+        req = req.header(COOKIE, cookie);
+    }
+
+    let response = req.send().await.map_err(map_reqwest_error)?;
+    let status = response.status();
+    let text = response.text().await.map_err(map_reqwest_error)?;
+
+    if status == StatusCode::UNAUTHORIZED && sent_cookie {
+        state.clear_ram_session();
+        return Err(extract_error_message(status, &text));
+    }
+
+    if !status.is_success() {
+        return Err(extract_error_message(status, &text));
+    }
+
+    if text.trim().is_empty() {
+        return Ok(serde_json::json!({ "ok": true }));
+    }
+
+    serde_json::from_str(&text)
+        .map_err(|e| format!("Phản hồi JSON từ Vault không hợp lệ: {e}"))
+}
+
+pub async fn get_settings(state: &VaultState) -> Result<serde_json::Value, String> {
+    let json = send_authed_json(state, Method::GET, "/api/settings", None).await?;
+    sync_auto_lock_from_settings_json(state, &json);
+    Ok(json)
+}
+
+pub async fn update_prefs(
+    state: &VaultState,
+    prefs: SecurityPrefs,
+) -> Result<serde_json::Value, String> {
+    let requested_minutes = prefs.auto_lock_minutes;
+    let payload = serde_json::to_value(&prefs)
+        .map_err(|e| format!("Không thể tuần tự hóa cài đặt bảo mật: {e}"))?;
+    let json = send_authed_json(state, Method::PUT, "/api/settings/prefs", Some(payload)).await?;
+    if json
+        .get("prefs")
+        .and_then(|p| p.get("autoLockMinutes"))
+        .is_some()
+    {
+        sync_auto_lock_from_settings_json(state, &json);
+    } else {
+        state.set_auto_lock_minutes(requested_minutes);
+    }
+    Ok(json)
+}
+
+pub async fn update_duress(state: &VaultState, pin: String) -> Result<serde_json::Value, String> {
+    let payload = serde_json::json!({ "pin": pin });
+    send_authed_json(state, Method::PUT, "/api/settings/duress", Some(payload)).await
+}
+
+pub async fn update_telegram(
+    state: &VaultState,
+    config: TelegramConfig,
+) -> Result<serde_json::Value, String> {
+    let payload = serde_json::to_value(&config)
+        .map_err(|e| format!("Không thể tuần tự hóa cấu hình Telegram: {e}"))?;
+    send_authed_json(state, Method::PUT, "/api/settings/telegram", Some(payload)).await
+}
+
+pub async fn test_telegram(state: &VaultState) -> Result<serde_json::Value, String> {
+    send_authed_json(state, Method::POST, "/api/settings/telegram/test", None).await
+}
+
+pub fn decode_migration(uri: String) -> Result<Vec<MigratedOtpEntryDto>, String> {
+    let entries = decode_google_auth_migration(&uri)?;
+    Ok(entries
+        .into_iter()
+        .map(|e| MigratedOtpEntryDto {
+            name: e.name,
+            issuer: e.issuer,
+            secret: e.secret,
+            otp: e.otp,
+        })
+        .collect())
+}
+
+pub fn encode_migration(entries: Vec<MigratedOtpEntryInput>) -> Result<UriDto, String> {
+    let mapped: Vec<MigratedOtpEntry> = entries
+        .into_iter()
+        .map(|e| MigratedOtpEntry {
+            name: e.name,
+            issuer: e.issuer,
+            secret: e.secret,
+            otp: e.otp,
+        })
+        .collect();
+    let uri = encode_google_auth_migration(&mapped)?;
+    Ok(UriDto { uri })
 }
 
 pub async fn list_spaces(state: &VaultState) -> Result<Vec<Space>, String> {
@@ -1156,5 +1666,101 @@ mod tests {
         assert_eq!(code.formatted, "287 082");
         assert_eq!(code.remaining_seconds, 1);
         assert_eq!(code.period, 30);
+    }
+
+    #[test]
+    fn vault_settings_atomic_save_load_and_clear() {
+        let dir = std::env::temp_dir().join(format!("winkit_vault_settings_{}", Uuid::new_v4()));
+        let file = dir.join(VAULT_SETTINGS_FILE);
+
+        assert_eq!(load_vault_settings_from_path(&file).api_url, "");
+
+        save_vault_settings_to_path(&file, "  https://vault.example.workers.dev/// ").unwrap();
+        assert_eq!(
+            load_vault_settings_from_path(&file).api_url,
+            "https://vault.example.workers.dev"
+        );
+
+        // Overwrite existing file cleanly (Windows rotate path).
+        save_vault_settings_to_path(&file, "https://other.example.workers.dev/").unwrap();
+        assert_eq!(
+            load_vault_settings_from_path(&file).api_url,
+            "https://other.example.workers.dev"
+        );
+
+        // Allow empty string to clear override.
+        save_vault_settings_to_path(&file, "").unwrap();
+        assert_eq!(load_vault_settings_from_path(&file).api_url, "");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn configured_url_priority_prefers_settings_over_config() {
+        assert_eq!(
+            resolve_configured_url_from(
+                "https://settings.example.workers.dev/",
+                "https://config.example.workers.dev"
+            ),
+            "https://settings.example.workers.dev"
+        );
+        assert_eq!(
+            resolve_configured_url_from("   ", "https://config.example.workers.dev/"),
+            "https://config.example.workers.dev"
+        );
+        assert_eq!(resolve_configured_url_from("", ""), "");
+    }
+
+    #[test]
+    fn validates_path_segment_alias() {
+        assert_eq!(validate_path_segment("abc_123-XYZ").unwrap(), "abc_123-XYZ");
+        assert!(validate_path_segment("../x").is_err());
+        assert!(validate_path_segment("tok?a=1").is_err());
+    }
+
+    #[test]
+    fn migration_encode_and_decode_round_trip() {
+        let input = vec![
+            MigratedOtpEntryInput {
+                name: "alice@example.com".to_string(),
+                issuer: "Google".to_string(),
+                secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".to_string(),
+                otp: OtpConfig {
+                    algorithm: OtpAlgorithm::Sha1,
+                    digits: 6,
+                    period: 30,
+                    is_hotp: false,
+                    counter: 0,
+                    issuer: "Google".to_string(),
+                },
+            },
+            MigratedOtpEntryInput {
+                name: "bob@example.com".to_string(),
+                issuer: "GitHub".to_string(),
+                secret: "JBSWY3DPEHPK3PXP".to_string(),
+                otp: OtpConfig {
+                    algorithm: OtpAlgorithm::Sha256,
+                    digits: 8,
+                    period: 30,
+                    is_hotp: true,
+                    counter: 7,
+                    issuer: "GitHub".to_string(),
+                },
+            },
+        ];
+
+        let encoded = encode_migration(input).unwrap();
+        assert!(encoded.uri.starts_with("otpauth-migration://offline?data="));
+
+        let decoded = decode_migration(encoded.uri).unwrap();
+        assert_eq!(decoded.len(), 2);
+        assert_eq!(decoded[0].name, "alice@example.com");
+        assert_eq!(decoded[0].issuer, "Google");
+        assert_eq!(decoded[0].secret, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+        assert_eq!(decoded[1].name, "bob@example.com");
+        assert_eq!(decoded[1].otp.algorithm, OtpAlgorithm::Sha256);
+        assert_eq!(decoded[1].otp.digits, 8);
+        assert!(decoded[1].otp.is_hotp);
+        assert_eq!(decoded[1].otp.counter, 7);
     }
 }

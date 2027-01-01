@@ -36,6 +36,7 @@ export interface AppItem {
   iconUrl?: string;
   downloadUrl?: string;
   silentArgs?: string;
+  officeProfile?: string;
 }
 
 export type TweakRisk = "safe" | "advanced" | "caution";
@@ -72,7 +73,10 @@ export type ToolAction =
   | "repair_windows_update"
   | "reset_network"
   | "backup_drivers"
-  | "restore_drivers";
+  | "restore_drivers"
+  | "activate_windows"
+  | "activate_office"
+  | "check_activation_status";
 
 export interface ToolItem {
   id: string;

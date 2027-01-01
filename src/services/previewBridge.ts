@@ -90,6 +90,17 @@ const MOCK_HISTORY: HistoryEntry[] = [
 
 let previewProgressListener: ((event: JobProgressEvent) => void) | null = null;
 
+const mockTweakStateMap = new Map<string, boolean>();
+let mockTweakStateInitialized = false;
+
+function ensureMockTweakStates(tweaks: TweakItem[]) {
+  if (mockTweakStateInitialized) return;
+  mockTweakStateInitialized = true;
+  tweaks.forEach((t, idx) => {
+    mockTweakStateMap.set(t.id, idx === 0 || idx === 3);
+  });
+}
+
 export function getPreviewJobSeed(): JobProgressEvent[] {
   return [
     {
@@ -253,15 +264,19 @@ export const previewBridge = {
   },
   async getTweakStates(tweaks: TweakItem[]): Promise<Record<string, boolean>> {
     await delay(50);
+    ensureMockTweakStates(tweaks);
     const out: Record<string, boolean> = {};
-    tweaks.forEach((t, idx) => {
-      out[t.id] = idx === 0 || idx === 3;
+    tweaks.forEach((t) => {
+      out[t.id] = mockTweakStateMap.get(t.id) ?? false;
     });
     return out;
   },
   async runTweaks(tweaks: TweakItem[], createRestorePoint: boolean): Promise<JobBatchResult> {
     const jobId = `preview-tweak-${Date.now()}`;
     await delay(300);
+    tweaks.forEach((t) => {
+      mockTweakStateMap.set(t.id, true);
+    });
     const results = tweaks.map((t) => ({
       itemId: t.id,
       itemName: t.name,
@@ -293,6 +308,7 @@ export const previewBridge = {
   },
   async revertTweak(tweak: TweakItem): Promise<ActionResult> {
     await delay(200);
+    mockTweakStateMap.set(tweak.id, false);
     return { success: true, message: `Đã hoàn tác "${tweak.name}" (chế độ xem trước).` };
   },
   async getDetectedHardware(): Promise<HardwareInfo> {
@@ -312,6 +328,38 @@ export const previewBridge = {
   },
   async runTool(tool: ToolItem): Promise<ToolResult> {
     await delay(350);
+    if (tool.action === "check_activation_status") {
+      return {
+        success: true,
+        message: "Đã kiểm tra trạng thái kích hoạt hệ thống và ứng dụng văn phòng.",
+        details: [
+          { label: "Trạng thái Windows", value: "Đã kích hoạt bản quyền số (HWID)" },
+          { label: "Phiên bản Windows", value: "Windows 11 Pro (Channel: Retail)" },
+          { label: "Trạng thái Office", value: "Đã kích hoạt giấy phép Volume / KMS" },
+          { label: "Sản phẩm Office", value: "Microsoft 365 Apps for enterprise" },
+        ],
+      };
+    }
+    if (tool.action === "activate_windows") {
+      return {
+        success: true,
+        message: "Kích hoạt bản quyền số Windows thành công.",
+        details: [
+          { label: "Phương thức", value: "Digital License (HWID)" },
+          { label: "Trạng thái", value: "Vĩnh viễn (Permanent)" },
+        ],
+      };
+    }
+    if (tool.action === "activate_office") {
+      return {
+        success: true,
+        message: "Kích hoạt bản quyền Office thành công.",
+        details: [
+          { label: "Phiên bản", value: "Microsoft 365 / Office Mondo" },
+          { label: "Loại giấy phép", value: "Volume License (KMS Auto-Renew)" },
+        ],
+      };
+    }
     return {
       success: true,
       message: `Đã hoàn tất "${tool.name}" (chế độ xem trước).`,

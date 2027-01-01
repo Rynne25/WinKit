@@ -1,0 +1,372 @@
+/* 2FA Vault — GPU-accelerated frosted styling (NO backdrop-filter on repeated cards) */
+
+/* -------------------------------------------------------------------------- */
+/* Service Badge Contrast Polish                                              */
+/* -------------------------------------------------------------------------- */
+
+.vault-svc-badge--github {
+  color: #1e293b !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .vault-svc-badge--github {
+    color: #e2e8f0 !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Account Card (Grid & Row)                                                  */
+/* -------------------------------------------------------------------------- */
+
+.vault-card {
+  --svc-accent: rgba(148, 163, 184, 0.9);
+  --svc-border: var(--border-strong);
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  box-shadow:
+    inset 0 1px 0 var(--border-specular),
+    0 2px 6px rgba(10, 11, 14, 0.06),
+    0 10px 24px -10px rgba(10, 11, 14, 0.14);
+  transition:
+    transform 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    background-color 180ms var(--ease-out);
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vault-card:hover {
+    transform: translateY(-2px);
+    background: var(--surface-card-hover);
+    border-color: var(--svc-border, var(--border-strong));
+    box-shadow:
+      inset 0 1px 0 var(--border-specular),
+      0 6px 18px -6px rgba(10, 11, 14, 0.16),
+      0 0 0 1px color-mix(in srgb, var(--svc-border) 55%, transparent);
+  }
+}
+
+.vault-card--pinned {
+  border-color: rgba(245, 158, 11, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 191, 36, 0.24),
+    inset 2px 0 0 rgba(245, 158, 11, 0.5),
+    0 2px 6px rgba(10, 11, 14, 0.06),
+    0 10px 24px -10px rgba(10, 11, 14, 0.14);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vault-card--pinned:hover {
+    border-color: rgba(251, 191, 36, 0.55);
+  }
+}
+
+.vault-card--selected {
+  border-color: var(--accent-ring);
+  box-shadow:
+    inset 0 1px 0 var(--border-specular),
+    0 0 0 1px var(--accent-ring),
+    0 10px 24px -10px rgba(10, 11, 14, 0.18);
+}
+
+.vault-row {
+  --svc-accent: rgba(148, 163, 184, 0.9);
+  --svc-border: var(--border-strong);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  box-shadow:
+    inset 0 1px 0 var(--border-specular),
+    0 1px 3px rgba(10, 11, 14, 0.06);
+  transition:
+    transform 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vault-row:hover {
+    background: var(--surface-card-hover);
+    border-color: var(--svc-border, var(--border-strong));
+    box-shadow:
+      inset 0 1px 0 var(--border-specular),
+      0 6px 16px -8px rgba(10, 11, 14, 0.18);
+  }
+}
+
+.vault-row.vault-card--pinned {
+  border-color: rgba(245, 158, 11, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 191, 36, 0.22),
+    inset 2px 0 0 rgba(245, 158, 11, 0.5),
+    0 1px 3px rgba(10, 11, 14, 0.06);
+}
+
+/* -------------------------------------------------------------------------- */
+/* TOTP Hero Tray & Digits                                                    */
+/* -------------------------------------------------------------------------- */
+
+.vault-totp-tray {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  cursor: pointer;
+  user-select: none;
+  text-align: left;
+  box-shadow: inset 0 1px 2px rgba(10, 11, 14, 0.05);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 110ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+@media (prefers-color-scheme: dark) {
+  .vault-totp-tray {
+    background: rgba(8, 10, 14, 0.42);
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vault-totp-tray:hover {
+    background: var(--surface-subtle-hover);
+    border-color: var(--svc-border, var(--border-strong));
+  }
+}
+
+.vault-totp-tray:active {
+  transform: scale(0.985);
+}
+
+@keyframes vaultCopiedPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.vault-totp-tray--copied {
+  border-color: rgba(52, 211, 153, 0.55) !important;
+  background: rgba(16, 185, 129, 0.14) !important;
+  animation: vaultCopiedPulse 520ms var(--ease-out);
+}
+
+.vault-totp-digits {
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--text-primary);
+  transition: color 200ms var(--ease-out);
+}
+
+.vault-totp-digits--warn {
+  color: #d97706;
+}
+
+.vault-totp-digits--crit {
+  color: #e11d48;
+}
+
+@media (prefers-color-scheme: dark) {
+  .vault-totp-digits--warn {
+    color: #fbbf24;
+  }
+
+  .vault-totp-digits--crit {
+    color: #fb7185;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Circular OTP Countdown Ring                                                */
+/* -------------------------------------------------------------------------- */
+
+.vault-otp-ring {
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.vault-otp-ring circle {
+  fill: none;
+}
+
+.vault-otp-ring-track {
+  stroke: rgba(18, 19, 23, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  .vault-otp-ring-track {
+    stroke: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.vault-otp-ring-progress {
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 0.9s linear,
+    stroke 0.25s ease;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Privacy Secret Blur                                                        */
+/* -------------------------------------------------------------------------- */
+
+.vault-blur-secret {
+  filter: blur(6px);
+  transition: filter 160ms var(--ease-out);
+}
+
+.vault-blur-secret:hover,
+.vault-blur-secret:focus-within,
+.vault-blur-secret.revealed {
+  filter: blur(0);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Session Cookie Pill                                                        */
+/* -------------------------------------------------------------------------- */
+
+.vault-cookie-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #047857;
+}
+
+@media (prefers-color-scheme: dark) {
+  .vault-cookie-pill {
+    color: #6ee7b7;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Backup Modal Chip                                                          */
+/* -------------------------------------------------------------------------- */
+
+.vault-backup-chip {
+  transition:
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    transform 110ms var(--ease-out);
+}
+
+.vault-backup-chip:active {
+  transform: scale(0.985);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sortable Frosted Table View                                                */
+/* -------------------------------------------------------------------------- */
+
+.vault-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  box-shadow:
+    inset 0 1px 0 var(--border-specular),
+    0 4px 16px -8px rgba(10, 11, 14, 0.14);
+}
+
+.vault-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.vault-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vault-table tbody td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.vault-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.vault-table tbody tr {
+  transition: background-color 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vault-table tbody tr:hover {
+    background: var(--surface-subtle);
+  }
+}
+
+.vault-table tbody tr.is-selected {
+  background: var(--accent-soft);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reduced Motion                                                             */
+/* -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-card,
+  .vault-row,
+  .vault-totp-tray,
+  .vault-totp-digits,
+  .vault-blur-secret,
+  .vault-backup-chip,
+  .vault-table tbody tr {
+    transition: none;
+  }
+
+  .vault-otp-ring-progress {
+    transition: none;
+  }
+
+  .vault-totp-tray--copied {
+    animation: none;
+  }
+}

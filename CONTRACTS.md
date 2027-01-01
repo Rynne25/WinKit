@@ -11,6 +11,8 @@ All JSON fields use `camelCase`. All errors returned from Tauri commands are `St
   - `src-tauri/src/services/config_service.rs`
   - `src-tauri/src/services/catalog_service.rs`
   - `src-tauri/src/services/preflight_service.rs`
+  - `src-tauri/src/services/office_service.rs`
+  - `src-tauri/src/services/activation_service.rs`
   - `src-tauri/src/services/restore_point_service.rs`
   - `src-tauri/src/services/snapshot_store.rs`
   - `src-tauri/src/services/preset_service.rs`
@@ -98,6 +100,9 @@ Exact Rust parameter names matching the JS `camelCase` args above:
 - `get_detected_hardware()`
 - `run_runtimes(app: tauri::AppHandle, runtimes: Vec<RuntimeItem>)`
 - `run_tool(app: tauri::AppHandle, tool: ToolItem, target_path: Option<String>)`
+- `activate_windows(app: tauri::AppHandle)`
+- `activate_office(app: tauri::AppHandle)`
+- `check_activation_status(app: tauri::AppHandle)`
 - `get_history()`
 - `create_restore_point(description: Option<String>)`
 - `export_preset(preset: PresetItem, output_path: Option<String>)`
@@ -179,8 +184,10 @@ export interface JobProgressEvent {
   summary: string;
   category: string;
   wingetId: string;
+  iconUrl?: string;
   downloadUrl?: string;
   silentArgs?: string;
+  officeProfile?: string;
 }
 ```
 
@@ -223,7 +230,7 @@ NOTE: Frontend MUST NEVER render `target`, `applyValue`, `defaultValue`, or `kin
   name: string;
   summary: string;
   category: string;
-  action: "clean_temp" | "system_info" | "repair_windows_update" | "reset_network" | "backup_drivers" | "restore_drivers";
+  action: "clean_temp" | "system_info" | "repair_windows_update" | "reset_network" | "backup_drivers" | "restore_drivers" | "activate_windows" | "activate_office" | "check_activation_status";
   risk: "safe" | "advanced" | "caution";
 }
 ```
@@ -331,10 +338,21 @@ Persisted in `%LOCALAPPDATA%\WinKit\snapshots.json` and `%LOCALAPPDATA%\WinKit\h
 Optional `AppConfig` field:
 - `vaultApiUrl?: string` (in `config.json`, default `""`; must be empty or start with `https://` / `http://`; remote plain `http://` is rejected at login, allowing `https://` and loopback `http://localhost`, `http://127.0.0.1`, `http://[::1]`).
 
+URL persistence (`%LOCALAPPDATA%\WinKit\vault_settings.json`):
+- Stores ONLY `{ "apiUrl": "https://..." }` via atomic write (temp + rename). Never stores PIN or cookie.
+- Resolution priority: `vault_settings.json` `apiUrl` (if non-empty) > `config.json` `vaultApiUrl`.
+- Automatically updated on successful `vault_login` and preserved on `vault_logout`. `vault_save_api_url` updates or clears it (empty string clears the override).
+
 Session storage:
 - Active cookie stays in RAM (`tauri::State<VaultState>`).
 - Optional "Ghi nhớ phiên" persists `{ apiUrl, cookie }` in Windows Credential Manager (`WinKit/2FAVaultSession`, `CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`), never in plaintext JSON on disk.
 - HTTP `401` on any authenticated Vault request automatically clears the in-memory session cookie.
+- `vault_change_pin` refreshes the stored cookie in RAM (and in Credential Manager if remembered) when the Worker returns a fresh `Set-Cookie`.
+- `vault_get_status` / `vault_try_restore_session` / `vault_login` / `vault_logout` return `VaultSessionStatus`:
+  `{ configuredUrl, activeUrl, authenticated, hasCookie, isDecoy, remembered, serverTime, sessionExpiresAt?, autoLockSeconds }`.
+- `autoLockSeconds` is synced best-effort from `GET /api/settings` on login/restore (non-decoy) and updated on `vault_get_settings` / `vault_update_prefs`.
+
+All 42 `vault_*` commands:
 
 | Command Name | JS `invoke` Args | Rust Return Type |
 |---|---|---|
@@ -359,3 +377,26 @@ Session storage:
 | `vault_export_archive` | `{ passphrase, includeTrash }` | `Result<ArchiveExportDto, String>` |
 | `vault_decrypt_archive` | `{ archiveJson, passphrase }` | `Result<ArchiveDecryptDto, String>` |
 | `vault_import_accounts` | `{ accounts }` | `Result<ImportResultDto, String>` |
+| `vault_save_api_url` | `{ apiUrl }` | `Result<SaveApiUrlDto, String>` |
+| `vault_change_pin` | `{ currentPin, newPin }` | `Result<serde_json::Value, String>` |
+| `vault_get_account_versions` | `{ id }` | `Result<serde_json::Value, String>` |
+| `vault_import_bulk` | `{ text, tags, spaceId?, replaceAll }` | `Result<serde_json::Value, String>` |
+| `vault_bulk_action` | `{ ids, action }` | `Result<serde_json::Value, String>` |
+| `vault_export_data` | `{ format, template?, passphrase?, ids? }` | `Result<serde_json::Value, String>` |
+| `vault_get_health_report` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_get_duplicates` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_get_audit` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_list_snapshots` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_create_snapshot` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_delete_snapshot` | `{ id }` | `Result<serde_json::Value, String>` |
+| `vault_create_share` | `{ input }` | `Result<serde_json::Value, String>` |
+| `vault_consume_share` | `{ token }` | `Result<serde_json::Value, String>` |
+| `vault_get_settings` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_update_prefs` | `{ prefs }` | `Result<serde_json::Value, String>` |
+| `vault_update_duress` | `{ pin }` | `Result<serde_json::Value, String>` |
+| `vault_update_telegram` | `{ config }` | `Result<serde_json::Value, String>` |
+| `vault_test_telegram` | `{}` | `Result<serde_json::Value, String>` |
+| `vault_decode_migration` | `{ uri }` | `Result<Vec<MigratedOtpEntryDto>, String>` |
+| `vault_encode_migration` | `{ entries }` | `Result<UriDto, String>` |
+
+`vault_consume_share` works with or without an active session (falls back to `configuredUrl` when not logged in). `vault_create_share` returns `{ id, token, expiresAt, maxViews }` matching `vault-worker`; the frontend constructs the share URL from `activeUrl` + `token`.

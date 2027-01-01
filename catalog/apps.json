@@ -229,5 +229,41 @@
     "category": "Giải trí",
     "wingetId": "EpicGames.EpicGamesLauncher",
     "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/epic-games.png"
+  },
+  {
+    "id": "microsoft-365-lite",
+    "name": "Microsoft 365 Gọn nhẹ (Word, Excel, PowerPoint)",
+    "summary": "Chỉ cài Word, Excel, PowerPoint qua ODT để giảm ~45% dung lượng và tải nhanh hơn.",
+    "category": "Văn phòng",
+    "wingetId": "Microsoft.Office",
+    "officeProfile": "m365-lite",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/microsoft-365.png"
+  },
+  {
+    "id": "microsoft-365",
+    "name": "Microsoft 365 (Đầy đủ)",
+    "summary": "Bộ ứng dụng văn phòng đầy đủ gồm Word, Excel, PowerPoint, Outlook, OneNote, Access.",
+    "category": "Văn phòng",
+    "wingetId": "Microsoft.Office",
+    "officeProfile": "m365-full",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/microsoft-365.png"
+  },
+  {
+    "id": "office-ltsc-2024",
+    "name": "Office LTSC 2024 Pro Plus",
+    "summary": "Phiên bản doanh nghiệp ổn định dài hạn (Word, Excel, PowerPoint, Outlook, Access).",
+    "category": "Văn phòng",
+    "wingetId": "Microsoft.Office",
+    "officeProfile": "ltsc-2024",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/microsoft-office.png"
+  },
+  {
+    "id": "office-ltsc-2021",
+    "name": "Office LTSC 2021 Pro Plus",
+    "summary": "Phiên bản LTSC 2021 nhẹ và ổn định cho máy tính làm việc phổ thông.",
+    "category": "Văn phòng",
+    "wingetId": "Microsoft.Office",
+    "officeProfile": "ltsc-2021",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/microsoft-office.png"
   }
 ]

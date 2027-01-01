@@ -27,8 +27,17 @@ pub async fn run_app_installs(
         return Err("Bạn chưa chọn phần mềm nào để cài đặt.".to_string());
     }
 
+    let mut ordered_apps = apps;
+    ordered_apps.sort_by_key(|item| {
+        if crate::services::office_service::resolve_office_profile(item).is_some() {
+            1u8
+        } else {
+            0u8
+        }
+    });
+
     let job_id = Uuid::new_v4().to_string();
-    for item in &apps {
+    for item in &ordered_apps {
         job_emitter::emit_pending(
             &app,
             &job_id,
@@ -39,12 +48,12 @@ pub async fn run_app_installs(
         );
     }
 
-    let mut results = Vec::with_capacity(apps.len());
+    let mut results = Vec::with_capacity(ordered_apps.len());
     let mut succeeded = 0usize;
     let mut failed = 0usize;
     let mut warnings = 0usize;
 
-    for item in &apps {
+    for item in &ordered_apps {
         let item_result = winget_service::install_single_app(&app, &job_id, item).await;
         match item_result.status {
             JobStatus::Success => succeeded += 1,

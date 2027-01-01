@@ -53,3 +53,39 @@ pub async fn run_tool(
 
     result
 }
+
+#[tauri::command]
+pub async fn activate_windows(app: AppHandle) -> Result<ToolResult, String> {
+    let job_id = Uuid::new_v4().to_string();
+    crate::services::activation_service::activate_os(
+        &app,
+        &job_id,
+        "activate-windows",
+        "Kích hoạt bản quyền Windows",
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn activate_office(app: AppHandle) -> Result<ToolResult, String> {
+    let job_id = Uuid::new_v4().to_string();
+    crate::services::activation_service::activate_office_suite(
+        &app,
+        &job_id,
+        "activate-office",
+        "Kích hoạt Microsoft Office",
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn check_activation_status(app: AppHandle) -> Result<ToolResult, String> {
+    let job_id = Uuid::new_v4().to_string();
+    crate::services::activation_service::check_all_activation_status(
+        &app,
+        &job_id,
+        "check-activation-status",
+        "Kiểm tra trạng thái bản quyền",
+    )
+    .await
+}

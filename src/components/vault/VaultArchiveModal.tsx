@@ -1,184 +1,230 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Download, FileUp, Loader2, Upload, X } from "lucide-react";
+import { Check, Copy, Download, FileUp, Loader2, Upload, X } from "lucide-react";
 import { vaultClient } from "../../services/vaultClient";
-import type { VaultAccountUpsert, VaultServiceType } from "../../types/vault";
+import type { VaultExportFormat, VaultSpace } from "../../types/vault";
 
 interface VaultArchiveModalProps {
   open: boolean;
+  initialTab?: TabId;
+  spaces?: VaultSpace[];
+  selectedIds?: string[];
   onClose: () => void;
   onImported: () => Promise<void>;
+  onToast?: (msg: string) => void;
 }
 
-type TabId = "export" | "import";
-type ImportSource = "archive" | "otpauth";
+type TabId = "import" | "export";
 
-function detectServiceFromIssuer(issuer: string): VaultServiceType {
-  const s = issuer.toLowerCase();
-  if (s.includes("google")) return "google";
-  if (s.includes("github")) return "github";
-  if (s.includes("discord")) return "discord";
-  if (s.includes("roblox")) return "roblox";
-  if (s.includes("facebook") || s.includes("meta")) return "facebook";
-  if (s.includes("steam")) return "steam";
-  if (s.includes("bank")) return "bank";
-  return "custom";
+const EXPORT_FORMATS: { id: VaultExportFormat; label: string; ext: string }[] = [
+  { id: "txt", label: "TXT Template", ext: "txt" },
+  { id: "csv", label: "CSV", ext: "csv" },
+  { id: "json", label: "JSON", ext: "json" },
+  { id: "migration", label: "GA Migration", ext: "txt" },
+  { id: "encrypted", label: ".vault.enc", ext: "vault.enc" },
+];
+
+function detectImportKind(raw: string): "encrypted" | "migration" | "otpauth" | "bulk" | "empty" {
+  const trimmed = raw.trim();
+  if (!trimmed) return "empty";
+  if (trimmed.startsWith("otpauth-migration://")) return "migration";
+  if (trimmed.startsWith("{") && trimmed.includes("cipher")) return "encrypted";
+  if (trimmed.startsWith("{") && trimmed.includes("accounts")) return "encrypted";
+  const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length > 0 && lines.every((l) => l.startsWith("otpauth://"))) return "otpauth";
+  return "bulk";
 }
 
-export function VaultArchiveModal({ open, onClose, onImported }: VaultArchiveModalProps) {
+const IMPORT_KIND_LABELS: Record<ReturnType<typeof detectImportKind>, string> = {
+  empty: "Chưa có dữ liệu",
+  encrypted: "Bản sao lưu mã hóa (.vault.enc)",
+  migration: "Google Authenticator Migration",
+  otpauth: "Danh sách otpauth:// URI",
+  bulk: "Danh sách văn bản (email|pass|secret|...)",
+};
+
+export function VaultArchiveModal({
+  open,
+  initialTab = "import",
+  spaces = [],
+  selectedIds = [],
+  onClose,
+  onImported,
+  onToast,
+}: VaultArchiveModalProps) {
   const reduceMotion = useReducedMotion();
-  const [tab, setTab] = useState<TabId>("export");
-
-  // Export state
-  const [exportPass, setExportPass] = useState("");
-  const [exportPassConfirm, setExportPassConfirm] = useState("");
-  const [includeTrash, setIncludeTrash] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabId>(initialTab);
 
   // Import state
-  const [importSource, setImportSource] = useState<ImportSource>("archive");
-  const [archiveJson, setArchiveJson] = useState("");
+  const [importText, setImportText] = useState("");
   const [importPass, setImportPass] = useState("");
-  const [otpauthText, setOtpauthText] = useState("");
-  const [previewAccounts, setPreviewAccounts] = useState<VaultAccountUpsert[] | null>(null);
-  const [decrypting, setDecrypting] = useState(false);
+  const [importTagsRaw, setImportTagsRaw] = useState("");
+  const [importSpaceId, setImportSpaceId] = useState("");
+  const [replaceAll, setReplaceAll] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
+  // Export state
+  const [exportFormat, setExportFormat] = useState<VaultExportFormat>("txt");
+  const [template, setTemplate] = useState("{email}|{password}|{secret}");
+  const [exportPass, setExportPass] = useState("");
+  const [exportPassConfirm, setExportPassConfirm] = useState("");
+  const [onlySelected, setOnlySelected] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportPreview, setExportPreview] = useState("");
+  const [copiedPreview, setCopiedPreview] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
   const [error, setError] = useState<string | null>(null);
 
-  const resetMessages = () => {
+  useEffect(() => {
+    if (!open) return;
+    setTab(initialTab);
     setError(null);
-    setExportMessage(null);
     setImportMessage(null);
-  };
+    setExportMessage(null);
+    setOnlySelected(selectedIds.length > 0);
+  }, [open, initialTab, selectedIds.length]);
 
-  const handleExport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    if (exportPass.length < 6) {
-      setError("Mật khẩu mã hóa phải có ít nhất 6 ký tự.");
-      return;
-    }
-    if (exportPass !== exportPassConfirm) {
-      setError("Xác nhận mật khẩu không khớp.");
-      return;
-    }
-    setExporting(true);
-    try {
-      const res = await vaultClient.exportArchive(exportPass, includeTrash);
-      const blob = new Blob([res.json], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `winkit-backup-${stamp}.vault.enc`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setExportMessage(`Đã xuất thành công ${res.count} tài khoản ra tệp mã hóa .vault.enc.`);
-      setExportPass("");
-      setExportPassConfirm("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể xuất tệp lưu trữ.");
-    } finally {
-      setExporting(false);
-    }
-  };
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const detectedKind = detectImportKind(importText);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    resetMessages();
-    setPreviewAccounts(null);
+    setError(null);
+    setImportMessage(null);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setArchiveJson(reader.result);
+        setImportText(reader.result);
       }
     };
     reader.readAsText(file, "utf-8");
   };
 
-  const handleDecryptPreview = async () => {
-    resetMessages();
-    setPreviewAccounts(null);
-    if (!archiveJson.trim()) {
-      setError("Vui lòng chọn tệp hoặc dán nội dung JSON .vault.enc.");
+  const handleImport = async () => {
+    setError(null);
+    setImportMessage(null);
+    const trimmed = importText.trim();
+    if (!trimmed) {
+      setError("Vui lòng dán dữ liệu hoặc chọn tệp cần nhập.");
       return;
     }
-    if (importPass.length < 6) {
-      setError("Mật khẩu giải mã phải có ít nhất 6 ký tự.");
-      return;
-    }
-    setDecrypting(true);
-    try {
-      const res = await vaultClient.decryptArchive(archiveJson.trim(), importPass);
-      setPreviewAccounts(res.accounts);
-      setImportMessage(`Giải mã hợp lệ: sẵn sàng nhập ${res.accounts.length} tài khoản.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể giải mã tệp lưu trữ.");
-    } finally {
-      setDecrypting(false);
-    }
-  };
 
-  const handleParseOtpauthLines = async () => {
-    resetMessages();
-    setPreviewAccounts(null);
-    const lines = otpauthText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.startsWith("otpauth://"));
-    if (lines.length === 0) {
-      setError("Không tìm thấy dòng URI otpauth:// hợp lệ nào.");
-      return;
-    }
-    setDecrypting(true);
-    try {
-      const parsedList: VaultAccountUpsert[] = [];
-      for (const line of lines) {
-        const parsed = await vaultClient.parseOtpauth(line);
-        parsedList.push({
-          email: parsed.email,
-          secret: parsed.secret,
-          otp: parsed.otp,
-          serviceType: detectServiceFromIssuer(parsed.issuer),
-          status: "live",
-        });
-      }
-      setPreviewAccounts(parsedList);
-      setImportMessage(`Đã phân tích ${parsedList.length} URI otpauth:// sẵn sàng nhập.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi khi phân tích URI otpauth://.");
-    } finally {
-      setDecrypting(false);
-    }
-  };
-
-  const handleCommitImport = async () => {
-    if (!previewAccounts || previewAccounts.length === 0) return;
-    resetMessages();
     setImporting(true);
     try {
-      const res = await vaultClient.importAccounts(previewAccounts);
+      if (detectedKind === "encrypted") {
+        if (importPass.length < 6) {
+          setError("Mật khẩu giải mã .vault.enc phải có ít nhất 6 ký tự.");
+          return;
+        }
+        const dec = await vaultClient.decryptArchive(trimmed, importPass);
+        const res = await vaultClient.importAccounts(dec.accounts);
+        setImportMessage(
+          `Đã nhập ${res.imported} tài khoản từ tệp mã hóa${res.failed > 0 ? ` (${res.failed} lỗi)` : ""}.`
+        );
+        setImportPass("");
+      } else {
+        const tags = importTagsRaw
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+        const res = await vaultClient.importBulk(
+          trimmed,
+          tags,
+          importSpaceId || null,
+          replaceAll
+        );
+        setImportMessage(`Đã nhập thành công ${res.imported} tài khoản.`);
+      }
+      setImportText("");
+      setReplaceAll(false);
       await onImported();
-      setPreviewAccounts(null);
-      setArchiveJson("");
-      setImportPass("");
-      setOtpauthText("");
-      const errSuffix = res.failed > 0 ? ` (${res.failed} lỗi: ${res.errors.slice(0, 2).join("; ")})` : "";
-      setImportMessage(`Đã nhập thành công ${res.imported} tài khoản.${errSuffix}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể nhập danh sách tài khoản.");
+      setError(err instanceof Error ? err.message : "Nhập dữ liệu thất bại.");
     } finally {
       setImporting(false);
     }
   };
 
-  return (
+  const handleExport = async () => {
+    setError(null);
+    setExportMessage(null);
+    setExportPreview("");
+    if (exportFormat === "encrypted") {
+      if (exportPass.length < 6) {
+        setError("Mật khẩu mã hóa phải có ít nhất 6 ký tự.");
+        return;
+      }
+      if (exportPass !== exportPassConfirm) {
+        setError("Xác nhận mật khẩu không khớp.");
+        return;
+      }
+    }
+    setExporting(true);
+    try {
+      const ids = onlySelected && selectedIds.length > 0 ? selectedIds : undefined;
+      const res = await vaultClient.exportData(
+        exportFormat,
+        exportFormat === "txt" ? template : undefined,
+        exportFormat === "encrypted" ? exportPass : undefined,
+        ids
+      );
+      setExportPreview(res.content);
+      setExportMessage(`Đã tạo dữ liệu xuất định dạng ${exportFormat.toUpperCase()}.`);
+      if (exportFormat === "encrypted") {
+        setExportPass("");
+        setExportPassConfirm("");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể xuất dữ liệu.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDownloadExport = () => {
+    if (!exportPreview) return;
+    const meta = EXPORT_FORMATS.find((f) => f.id === exportFormat);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const filename = `winkit-vault-${stamp}.${meta?.ext ?? "txt"}`;
+    const blob = new Blob([exportPreview], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    onToast?.(`Đã tải xuống ${filename}`);
+  };
+
+  const handleCopyExport = async () => {
+    if (!exportPreview) return;
+    try {
+      await navigator.clipboard.writeText(exportPreview);
+      setCopiedPreview(true);
+      onToast?.("Đã chép dữ liệu xuất vào clipboard.");
+      window.setTimeout(() => setCopiedPreview(false), 1600);
+    } catch {
+      setError("Không thể truy cập clipboard.");
+    }
+  };
+
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <div
@@ -192,7 +238,7 @@ export function VaultArchiveModal({ open, onClose, onImported }: VaultArchiveMod
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={exporting || importing ? undefined : onClose}
+            onClick={onClose}
             className="absolute inset-0"
             style={{ backgroundColor: "var(--scrim)" }}
           />
@@ -200,57 +246,64 @@ export function VaultArchiveModal({ open, onClose, onImported }: VaultArchiveMod
           <motion.div
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 10 }}
             animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
             transition={
-              reduceMotion ? { duration: 0.14 } : { type: "spring", bounce: 0, duration: 0.3 }
+              reduceMotion ? { duration: 0.14 } : { type: "spring", bounce: 0, duration: 0.28 }
             }
-            className="relative w-full max-w-[560px] max-h-[86vh] flex flex-col glass-modal overflow-hidden"
+            className="relative w-full max-w-[660px] max-h-[86vh] glass-modal flex flex-col overflow-hidden"
           >
+            {/* Header */}
             <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--border-subtle)] shrink-0">
-              <h2 id="vault-archive-title" className="text-[16px] font-semibold">
-                Sao lưu & Nhập dữ liệu Vault
-              </h2>
+              <div>
+                <h2 id="vault-archive-title" className="text-[16px] font-semibold">
+                  Nhập / Xuất & Sao lưu
+                </h2>
+                <p className="text-[12px] text-[var(--text-tertiary)]">
+                  Hỗ trợ bulk text, otpauth://, Google Authenticator migration và .vault.enc.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                disabled={exporting || importing}
                 className="btn-ghost !h-8 !w-8 !p-0"
-                aria-label="Đóng hộp thoại"
+                aria-label="Đóng"
               >
-                <X className="h-4 w-4" strokeWidth={1.75} />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex items-center gap-2 px-6 pt-4 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("export");
-                  resetMessages();
-                }}
-                className={`filter-pill ${tab === "export" ? "filter-pill--active" : ""}`}
-              >
-                <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>Xuất .vault.enc</span>
-              </button>
+            {/* Tabs */}
+            <div className="flex items-center gap-2 px-6 pt-3.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setTab("import");
-                  resetMessages();
+                  setError(null);
                 }}
                 className={`filter-pill ${tab === "import" ? "filter-pill--active" : ""}`}
               >
-                <Upload className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>Nhập .vault.enc / otpauth://</span>
+                <Upload className="h-3.5 w-3.5" />
+                <span>Nhập dữ liệu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("export");
+                  setError(null);
+                }}
+                className={`filter-pill ${tab === "export" ? "filter-pill--active" : ""}`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Xuất dữ liệu</span>
               </button>
             </div>
 
-            <div className="overflow-y-auto px-6 py-4 space-y-4">
+            {/* Scrollable content */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
               {error ? (
                 <div
                   role="alert"
-                  className="rounded-[var(--radius-sm)] p-3 text-[12.5px]"
+                  className="rounded-[var(--radius-sm)] p-2.5 text-[12.5px]"
                   style={{
                     backgroundColor: "var(--status-error-bg)",
                     border: "1px solid var(--status-error-border)",
@@ -261,55 +314,200 @@ export function VaultArchiveModal({ open, onClose, onImported }: VaultArchiveMod
                 </div>
               ) : null}
 
-              {tab === "export" ? (
-                <form onSubmit={(e) => void handleExport(e)} className="space-y-4">
-                  <p className="text-[13px] text-[var(--text-secondary)]">
-                    Toàn bộ bản sao lưu sẽ được mã hóa bằng mật khẩu bảo vệ trước khi tải về dưới dạng tệp <span className="font-mono text-[12.5px]">.vault.enc</span>.
-                  </p>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[12.5px] font-medium text-[var(--text-secondary)]">
-                      Mật khẩu mã hóa (tối thiểu 6 ký tự)
-                    </label>
-                    <input
-                      type="password"
-                      value={exportPass}
-                      onChange={(e) => setExportPass(e.target.value)}
-                      placeholder="Nhập mật khẩu bảo vệ tệp..."
-                      className="glass-input"
-                      autoComplete="new-password"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[12.5px] font-medium text-[var(--text-secondary)]">
-                      Nhập lại mật khẩu mã hóa
-                    </label>
-                    <input
-                      type="password"
-                      value={exportPassConfirm}
-                      onChange={(e) => setExportPassConfirm(e.target.value)}
-                      placeholder="Xác nhận lại mật khẩu..."
-                      className="glass-input"
-                      autoComplete="new-password"
-                    />
-                  </div>
-
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={includeTrash}
-                      onChange={(e) => setIncludeTrash(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--accent-bg)]"
-                    />
-                    <span className="text-[13px] text-[var(--text-secondary)]">
-                      Bao gồm cả tài khoản trong Thùng rác
+              {tab === "import" ? (
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[12px] text-[var(--text-secondary)]">
+                      Tự nhận diện:{" "}
+                      <strong className="text-[var(--text-primary)]">
+                        {IMPORT_KIND_LABELS[detectedKind]}
+                      </strong>
                     </span>
-                  </label>
+                    <label className="btn-secondary !h-8 !px-3 cursor-pointer text-[12px]">
+                      <FileUp className="h-3.5 w-3.5" />
+                      <span>Chọn tệp</span>
+                      <input
+                        type="file"
+                        accept=".enc,.json,.txt,.csv"
+                        onChange={handleFileUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  <textarea
+                    value={importText}
+                    onChange={(e) => {
+                      setImportText(e.target.value);
+                      if (importMessage) setImportMessage(null);
+                    }}
+                    rows={7}
+                    placeholder={
+                      "email|password|secret|recovery_email|note\n" +
+                      "hoặc mỗi dòng otpauth://totp/...\n" +
+                      "hoặc otpauth-migration://offline?data=...\n" +
+                      "hoặc nội dung tệp .vault.enc"
+                    }
+                    className="glass-input !h-auto py-2.5 font-mono text-[12px] resize-y"
+                  />
+
+                  {detectedKind === "encrypted" ? (
+                    <div className="space-y-1">
+                      <label className="text-[12px] font-medium text-[var(--text-secondary)]">
+                        Mật khẩu giải mã .vault.enc
+                      </label>
+                      <input
+                        type="password"
+                        value={importPass}
+                        onChange={(e) => setImportPass(e.target.value)}
+                        placeholder="Nhập mật khẩu giải mã (tối thiểu 6 ký tự)..."
+                        className="glass-input"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[12px] font-medium text-[var(--text-secondary)]">
+                            Gắn nhãn mặc định
+                          </label>
+                          <input
+                            type="text"
+                            value={importTagsRaw}
+                            onChange={(e) => setImportTagsRaw(e.target.value)}
+                            placeholder="bulk, imported"
+                            className="glass-input"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[12px] font-medium text-[var(--text-secondary)]">
+                            Gắn vào Space
+                          </label>
+                          <select
+                            value={importSpaceId}
+                            onChange={(e) => setImportSpaceId(e.target.value)}
+                            className="glass-input"
+                          >
+                            <option value="" className="bg-[var(--surface-elevated)] text-[var(--text-primary)]">Không phân nhóm</option>
+                            {spaces.map((sp) => (
+                              <option key={sp.id} value={sp.id} className="bg-[var(--surface-elevated)] text-[var(--text-primary)]">
+                                {sp.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <label className="flex items-start gap-2.5 p-3 rounded-[var(--radius-sm)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={replaceAll}
+                          onChange={(e) => setReplaceAll(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[var(--accent-bg)]"
+                        />
+                        <div className="text-[12.5px] text-[var(--status-warning-fg)]">
+                          <strong>Thay thế toàn bộ</strong> (tự động chụp snapshot trước rồi chuyển
+                          tài khoản cũ vào thùng rác)
+                        </div>
+                      </label>
+                    </>
+                  )}
+
+                  {importMessage ? (
+                    <div
+                      className="rounded-[var(--radius-sm)] p-2.5 text-[12.5px]"
+                      style={{
+                        backgroundColor: "var(--status-success-bg)",
+                        border: "1px solid var(--status-success-border)",
+                        color: "var(--status-success-fg)",
+                      }}
+                    >
+                      {importMessage}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {EXPORT_FORMATS.map((fmt) => (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        onClick={() => {
+                          setExportFormat(fmt.id);
+                          setExportPreview("");
+                          setExportMessage(null);
+                          setError(null);
+                        }}
+                        className={`filter-pill ${exportFormat === fmt.id ? "filter-pill--active" : ""}`}
+                      >
+                        {fmt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {exportFormat === "txt" ? (
+                    <div className="space-y-1">
+                      <label className="text-[12px] font-medium text-[var(--text-secondary)]">
+                        Mẫu định dạng dòng
+                      </label>
+                      <input
+                        type="text"
+                        value={template}
+                        onChange={(e) => setTemplate(e.target.value)}
+                        className="glass-input font-mono text-[12.5px]"
+                        placeholder="{email}|{password}|{secret}"
+                      />
+                      <p className="text-[11px] text-[var(--text-tertiary)]">
+                        Biến hỗ trợ: {"{email}"}, {"{password}"}, {"{secret}"}, {"{recovery_email}"}, {"{recovery_phone}"}, {"{note}"}, {"{service}"}, {"{status}"}, {"{tags}"}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {exportFormat === "encrypted" ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[12px] font-medium text-[var(--text-secondary)]">
+                          Mật khẩu mã hóa (tối thiểu 6 ký tự)
+                        </label>
+                        <input
+                          type="password"
+                          value={exportPass}
+                          onChange={(e) => setExportPass(e.target.value)}
+                          className="glass-input"
+                          placeholder="Nhập mật khẩu..."
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[12px] font-medium text-[var(--text-secondary)]">
+                          Xác nhận mật khẩu
+                        </label>
+                        <input
+                          type="password"
+                          value={exportPassConfirm}
+                          onChange={(e) => setExportPassConfirm(e.target.value)}
+                          className="glass-input"
+                          placeholder="Nhập lại mật khẩu..."
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {selectedIds.length > 0 ? (
+                    <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-primary)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={onlySelected}
+                        onChange={(e) => setOnlySelected(e.target.checked)}
+                        className="h-4 w-4 accent-[var(--accent-bg)]"
+                      />
+                      Chỉ xuất {selectedIds.length} tài khoản đang chọn
+                    </label>
+                  ) : null}
 
                   {exportMessage ? (
                     <div
-                      className="rounded-[var(--radius-sm)] p-3 text-[12.5px]"
+                      className="rounded-[var(--radius-sm)] p-2.5 text-[12.5px]"
                       style={{
                         backgroundColor: "var(--status-success-bg)",
                         border: "1px solid var(--status-success-border)",
@@ -320,173 +518,74 @@ export function VaultArchiveModal({ open, onClose, onImported }: VaultArchiveMod
                     </div>
                   ) : null}
 
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button type="button" className="btn-secondary" onClick={onClose}>
-                      Đóng
-                    </button>
-                    <button type="submit" className="btn-primary" disabled={exporting}>
-                      {exporting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Download className="h-3.5 w-3.5" />
-                      )}
-                      <span>{exporting ? "Đang mã hóa..." : "Xuất tệp sao lưu"}</span>
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setImportSource("archive");
-                        setPreviewAccounts(null);
-                        resetMessages();
-                      }}
-                      className={`btn-secondary !h-8 !text-[12.5px] ${
-                        importSource === "archive"
-                          ? "!border-[var(--border-strong)] !bg-[var(--accent-soft)]"
-                          : ""
-                      }`}
-                    >
-                      Tệp .vault.enc
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setImportSource("otpauth");
-                        setPreviewAccounts(null);
-                        resetMessages();
-                      }}
-                      className={`btn-secondary !h-8 !text-[12.5px] ${
-                        importSource === "otpauth"
-                          ? "!border-[var(--border-strong)] !bg-[var(--accent-soft)]"
-                          : ""
-                      }`}
-                    >
-                      Danh sách otpauth://
-                    </button>
-                  </div>
-
-                  {importSource === "archive" ? (
-                    <div className="space-y-3">
-                      <label className="flex items-center justify-center gap-2 h-11 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-subtle-hover)] cursor-pointer text-[13px] text-[var(--text-secondary)]">
-                        <FileUp className="h-4 w-4" strokeWidth={1.75} />
-                        <span>Chọn tệp .vault.enc hoặc .json</span>
-                        <input
-                          type="file"
-                          accept=".enc,.json,application/json"
-                          onChange={handleFileUpload}
-                          className="sr-only"
-                        />
-                      </label>
-
-                      <textarea
-                        value={archiveJson}
-                        onChange={(e) => {
-                          setArchiveJson(e.target.value);
-                          setPreviewAccounts(null);
-                        }}
-                        rows={4}
-                        placeholder="Hoặc dán trực tiếp nội dung tệp .vault.enc vào đây..."
-                        className="glass-input !h-auto py-2 font-mono !text-[12px] resize-y"
-                      />
-
-                      <div className="flex gap-2">
-                        <input
-                          type="password"
-                          value={importPass}
-                          onChange={(e) => setImportPass(e.target.value)}
-                          placeholder="Mật khẩu giải mã (tối thiểu 6 ký tự)"
-                          className="glass-input"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void handleDecryptPreview()}
-                          disabled={decrypting}
-                          className="btn-secondary shrink-0"
-                        >
-                          {decrypting ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <span>Giải mã xem trước</span>
-                          )}
-                        </button>
+                  {exportPreview ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[12px] text-[var(--text-secondary)]">
+                          Xem trước ({exportPreview.length.toLocaleString("vi-VN")} ký tự)
+                        </span>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyExport()}
+                            className="btn-secondary !h-7 !px-2.5 text-[12px]"
+                          >
+                            {copiedPreview ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                            <span>{copiedPreview ? "Đã chép" : "Chép"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDownloadExport}
+                            className="btn-primary !h-7 !px-2.5 text-[12px]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Tải xuống</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
                       <textarea
-                        value={otpauthText}
-                        onChange={(e) => {
-                          setOtpauthText(e.target.value);
-                          setPreviewAccounts(null);
-                        }}
-                        rows={5}
-                        placeholder={"Dán mỗi dòng một URI:\notpauth://totp/Google:user@example.com?secret=..."}
-                        className="glass-input !h-auto py-2 font-mono !text-[12px] resize-y"
+                        readOnly
+                        value={exportPreview}
+                        rows={7}
+                        className="glass-input !h-auto py-2 font-mono text-[11.5px] resize-y"
                       />
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => void handleParseOtpauthLines()}
-                          disabled={decrypting}
-                          className="btn-secondary"
-                        >
-                          {decrypting ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <span>Phân tích danh sách</span>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {importMessage ? (
-                    <div
-                      className="rounded-[var(--radius-sm)] p-3 text-[12.5px]"
-                      style={{
-                        backgroundColor: "var(--status-success-bg)",
-                        border: "1px solid var(--status-success-border)",
-                        color: "var(--status-success-fg)",
-                      }}
-                    >
-                      {importMessage}
                     </div>
                   ) : null}
-
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button type="button" className="btn-secondary" onClick={onClose}>
-                      Đóng
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      disabled={!previewAccounts || previewAccounts.length === 0 || importing}
-                      onClick={() => void handleCommitImport()}
-                    >
-                      {importing ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {importing
-                          ? "Đang nhập..."
-                          : previewAccounts
-                            ? `Nhập ${previewAccounts.length} tài khoản`
-                            : "Xác nhận nhập"}
-                      </span>
-                    </button>
-                  </div>
                 </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-[var(--border-subtle)] shrink-0">
+              <button type="button" onClick={onClose} className="btn-secondary">
+                Đóng
+              </button>
+              {tab === "import" ? (
+                <button
+                  type="button"
+                  onClick={() => void handleImport()}
+                  disabled={importing || detectedKind === "empty"}
+                  className="btn-primary"
+                >
+                  {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  <span>{importing ? "Đang nhập..." : "Bắt đầu nhập"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleExport()}
+                  disabled={exporting}
+                  className="btn-primary"
+                >
+                  {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  <span>{exporting ? "Đang xuất..." : "Tạo bản xuất"}</span>
+                </button>
               )}
             </div>
           </motion.div>
         </div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

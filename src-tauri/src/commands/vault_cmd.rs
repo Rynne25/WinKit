@@ -1,12 +1,16 @@
 use std::collections::HashMap;
 
 use tauri::State;
-use vault_core::models::{AccountUpsertRequest, OtpConfig, ServiceType, Space, SpaceInput};
+use vault_core::models::{
+    AccountUpsertRequest, BulkActionKind, OtpConfig, SecurityPrefs, ServiceType,
+    ShareCreateRequest, Space, SpaceInput, TelegramConfig,
+};
 use vault_core::security::PasswordOptions;
 
 use crate::services::vault_service::{
     self, ArchiveDecryptDto, ArchiveExportDto, GeneratedPasswordDto, ImportResultDto,
-    ParsedOtpAuthDto, TotpCodeDto, TotpRefreshItem, UriDto, VaultSessionStatus, VaultState,
+    MigratedOtpEntryDto, MigratedOtpEntryInput, ParsedOtpAuthDto, SaveApiUrlDto, TotpCodeDto,
+    TotpRefreshItem, UriDto, VaultSessionStatus, VaultState,
 };
 
 #[tauri::command]
@@ -169,4 +173,160 @@ pub async fn vault_import_accounts(
     accounts: Vec<AccountUpsertRequest>,
 ) -> Result<ImportResultDto, String> {
     vault_service::import_accounts(&state, accounts).await
+}
+
+#[tauri::command]
+pub fn vault_save_api_url(api_url: String) -> Result<SaveApiUrlDto, String> {
+    vault_service::save_api_url(api_url)
+}
+
+#[tauri::command]
+pub async fn vault_change_pin(
+    state: State<'_, VaultState>,
+    current_pin: String,
+    new_pin: String,
+) -> Result<serde_json::Value, String> {
+    vault_service::change_pin(&state, current_pin, new_pin).await
+}
+
+#[tauri::command]
+pub async fn vault_get_account_versions(
+    state: State<'_, VaultState>,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    vault_service::get_account_versions(&state, id).await
+}
+
+#[tauri::command]
+pub async fn vault_import_bulk(
+    state: State<'_, VaultState>,
+    text: String,
+    tags: Vec<String>,
+    space_id: Option<String>,
+    replace_all: bool,
+) -> Result<serde_json::Value, String> {
+    vault_service::import_bulk(&state, text, tags, space_id, replace_all).await
+}
+
+#[tauri::command]
+pub async fn vault_bulk_action(
+    state: State<'_, VaultState>,
+    ids: Vec<String>,
+    action: BulkActionKind,
+) -> Result<serde_json::Value, String> {
+    vault_service::bulk_action(&state, ids, action).await
+}
+
+#[tauri::command]
+pub async fn vault_export_data(
+    state: State<'_, VaultState>,
+    format: String,
+    template: Option<String>,
+    passphrase: Option<String>,
+    ids: Option<Vec<String>>,
+) -> Result<serde_json::Value, String> {
+    vault_service::export_data(&state, format, template, passphrase, ids).await
+}
+
+#[tauri::command]
+pub async fn vault_get_health_report(
+    state: State<'_, VaultState>,
+) -> Result<serde_json::Value, String> {
+    vault_service::get_health_report(&state).await
+}
+
+#[tauri::command]
+pub async fn vault_get_duplicates(
+    state: State<'_, VaultState>,
+) -> Result<serde_json::Value, String> {
+    vault_service::get_duplicates(&state).await
+}
+
+#[tauri::command]
+pub async fn vault_get_audit(state: State<'_, VaultState>) -> Result<serde_json::Value, String> {
+    vault_service::get_audit(&state).await
+}
+
+#[tauri::command]
+pub async fn vault_list_snapshots(
+    state: State<'_, VaultState>,
+) -> Result<serde_json::Value, String> {
+    vault_service::list_snapshots(&state).await
+}
+
+#[tauri::command]
+pub async fn vault_create_snapshot(
+    state: State<'_, VaultState>,
+) -> Result<serde_json::Value, String> {
+    vault_service::create_snapshot(&state).await
+}
+
+#[tauri::command]
+pub async fn vault_delete_snapshot(
+    state: State<'_, VaultState>,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    vault_service::delete_snapshot(&state, id).await
+}
+
+#[tauri::command]
+pub async fn vault_create_share(
+    state: State<'_, VaultState>,
+    input: ShareCreateRequest,
+) -> Result<serde_json::Value, String> {
+    vault_service::create_share(&state, input).await
+}
+
+#[tauri::command]
+pub async fn vault_consume_share(
+    state: State<'_, VaultState>,
+    token: String,
+) -> Result<serde_json::Value, String> {
+    vault_service::consume_share(&state, token).await
+}
+
+#[tauri::command]
+pub async fn vault_get_settings(state: State<'_, VaultState>) -> Result<serde_json::Value, String> {
+    vault_service::get_settings(&state).await
+}
+
+#[tauri::command]
+pub async fn vault_update_prefs(
+    state: State<'_, VaultState>,
+    prefs: SecurityPrefs,
+) -> Result<serde_json::Value, String> {
+    vault_service::update_prefs(&state, prefs).await
+}
+
+#[tauri::command]
+pub async fn vault_update_duress(
+    state: State<'_, VaultState>,
+    pin: String,
+) -> Result<serde_json::Value, String> {
+    vault_service::update_duress(&state, pin).await
+}
+
+#[tauri::command]
+pub async fn vault_update_telegram(
+    state: State<'_, VaultState>,
+    config: TelegramConfig,
+) -> Result<serde_json::Value, String> {
+    vault_service::update_telegram(&state, config).await
+}
+
+#[tauri::command]
+pub async fn vault_test_telegram(
+    state: State<'_, VaultState>,
+) -> Result<serde_json::Value, String> {
+    vault_service::test_telegram(&state).await
+}
+
+#[tauri::command]
+pub fn vault_decode_migration(uri: String) -> Result<Vec<MigratedOtpEntryDto>, String> {
+    vault_service::decode_migration(uri)
+}
+
+#[tauri::command]
+pub fn vault_encode_migration(entries: Vec<MigratedOtpEntryInput>) -> Result<UriDto, String> {
+    vault_service::encode_migration(entries)
 }

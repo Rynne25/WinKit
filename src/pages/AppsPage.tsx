@@ -254,11 +254,14 @@ export function AppsPage({
                         {shortPhrase(app.summary)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 pt-0.5">
+                    <div className="flex items-center gap-2 pt-0.5 flex-wrap">
                       <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-tertiary)]">
                         <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         {app.category}
                       </span>
+                      {app.officeProfile ? (
+                        <StatusBadge tone="neutral" withDot={false} label="ODT Trực tiếp" className="!py-0 !px-2 !text-[11px]" />
+                      ) : null}
                       {installed ? (
                         <StatusBadge tone="success" label="Đã cài" className="!py-0 !px-2 !text-[11px]" />
                       ) : null}

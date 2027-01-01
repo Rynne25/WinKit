@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ShieldCheck, X, Loader2 } from "lucide-react";
 
@@ -22,7 +23,7 @@ export function RestorePointModal({
   const [createRestorePoint, setCreateRestorePoint] = useState(true);
   const reduceMotion = useReducedMotion();
 
-  return (
+  const content = (
     <AnimatePresence>
       {open ? (
         <div
@@ -137,4 +138,10 @@ export function RestorePointModal({
       ) : null}
     </AnimatePresence>
   );
+
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(content, document.body);
 }

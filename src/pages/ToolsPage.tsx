@@ -10,6 +10,9 @@ import {
   Loader2,
   Play,
   Folder,
+  ShieldCheck,
+  KeyRound,
+  FileCheck,
 } from "lucide-react";
 import type { ToolAction, ToolItem, ToolResult, TweakRisk } from "../types/contracts";
 import { GlassCard } from "../components/GlassCard";
@@ -27,6 +30,9 @@ const TOOL_ICONS: Record<ToolAction, typeof Info> = {
   reset_network: Wifi,
   backup_drivers: HardDriveDownload,
   restore_drivers: HardDriveUpload,
+  check_activation_status: ShieldCheck,
+  activate_windows: KeyRound,
+  activate_office: FileCheck,
 };
 
 const RISK_META: Record<TweakRisk, { tone: BadgeTone; label: string; dot: string }> = {

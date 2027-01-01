@@ -46,5 +46,29 @@
     "category": "Driver",
     "action": "restore_drivers",
     "risk": "advanced"
+  },
+  {
+    "id": "check-activation-status",
+    "name": "Kiểm tra trạng thái kích hoạt",
+    "summary": "Kiểm tra chi tiết trạng thái bản quyền của Windows và bộ Microsoft Office trên máy.",
+    "category": "Kích hoạt",
+    "action": "check_activation_status",
+    "risk": "safe"
+  },
+  {
+    "id": "activate-windows",
+    "name": "Kích hoạt bản quyền Windows",
+    "summary": "Kích hoạt bản quyền số kỹ thuật số (HWID) hoặc KMS hợp lệ cho Windows 10/11.",
+    "category": "Kích hoạt",
+    "action": "activate_windows",
+    "risk": "advanced"
+  },
+  {
+    "id": "activate-office",
+    "name": "Kích hoạt bản quyền Office",
+    "summary": "Kích hoạt giấy phép Volume/KMS tự động gia hạn cho Microsoft 365 và Office.",
+    "category": "Kích hoạt",
+    "action": "activate_office",
+    "risk": "advanced"
   }
 ]

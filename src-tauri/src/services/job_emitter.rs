@@ -4,6 +4,7 @@ use crate::models::job::{JobKind, JobProgressEvent, JobStatus};
 
 pub const JOB_PROGRESS_EVENT: &str = "job-progress";
 
+#[allow(clippy::too_many_arguments)]
 pub fn emit_progress(
     app: &AppHandle,
     job_id: &str,
@@ -72,6 +73,7 @@ pub fn emit_running(
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn emit_done(
     app: &AppHandle,
     job_id: &str,

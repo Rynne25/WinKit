@@ -5,6 +5,7 @@
     "summary": "Thiết lập gọn nhẹ cho làm việc tài liệu, duyệt web và học tập hằng ngày.",
     "appIds": [
       "google-chrome",
+      "microsoft-365-lite",
       "libreoffice",
       "notepad-plus-plus",
       "sumatra-pdf",

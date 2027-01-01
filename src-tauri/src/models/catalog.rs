@@ -24,6 +24,8 @@ pub struct AppItem {
     pub download_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub silent_args: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub office_profile: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -86,6 +88,9 @@ pub enum ToolAction {
     ResetNetwork,
     BackupDrivers,
     RestoreDrivers,
+    ActivateWindows,
+    ActivateOffice,
+    CheckActivationStatus,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

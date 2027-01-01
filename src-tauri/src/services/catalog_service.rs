@@ -201,18 +201,12 @@ pub async fn fetch_catalog_bundle(config: &AppConfig) -> Result<CatalogBundle, S
     let tools_url = join_catalog_url(&config.catalog_base_url, tools_file)?;
     let presets_url = join_catalog_url(&config.catalog_base_url, presets_file)?;
 
-    let (apps, tweaks, runtimes, tools, presets): (
-        Vec<AppItem>,
-        Vec<TweakItem>,
-        Vec<RuntimeItem>,
-        Vec<ToolItem>,
-        Vec<PresetItem>,
-    ) = tokio::try_join!(
-        fetch_json(&client, &apps_url, "apps.json", config),
-        fetch_json(&client, &tweaks_url, "tweaks.json", config),
-        fetch_json(&client, &runtimes_url, "runtimes.json", config),
-        fetch_json(&client, &tools_url, "tools.json", config),
-        fetch_json(&client, &presets_url, "presets.json", config),
+    let apps: Vec<AppItem> = fetch_json(&client, &apps_url, "apps.json", config).await?;
+    let (tweaks, runtimes, tools, presets) = tokio::try_join!(
+        fetch_json::<Vec<TweakItem>>(&client, &tweaks_url, "tweaks.json", config),
+        fetch_json::<Vec<RuntimeItem>>(&client, &runtimes_url, "runtimes.json", config),
+        fetch_json::<Vec<ToolItem>>(&client, &tools_url, "tools.json", config),
+        fetch_json::<Vec<PresetItem>>(&client, &presets_url, "presets.json", config),
     )?;
 
     let bundle = CatalogBundle {

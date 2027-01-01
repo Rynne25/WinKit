@@ -73,10 +73,10 @@ fn atomic_write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), 
             let _ = fs::remove_file(&backup);
             return Ok(());
         }
-        return fs::rename(&tmp_path, path).map_err(|e| {
+        fs::rename(&tmp_path, path).map_err(|e| {
             let _ = fs::remove_file(&tmp_path);
             format!("Không thể cập nhật tệp dữ liệu: {}", e)
-        });
+        })
     }
 
     #[cfg(not(target_os = "windows"))]
