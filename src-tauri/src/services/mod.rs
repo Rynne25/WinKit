@@ -1,7 +1,10 @@
+pub mod activation_service;
 pub mod catalog_service;
 pub mod config_service;
 pub mod hardware_service;
 pub mod job_emitter;
+pub mod local_vault_service;
+pub mod office_service;
 pub mod preflight_service;
 pub mod preset_service;
 pub mod registry_service;
@@ -11,5 +14,3 @@ pub mod tools_service;
 pub mod tweak_service;
 pub mod vault_service;
 pub mod winget_service;
-pub mod activation_service;
-pub mod office_service;

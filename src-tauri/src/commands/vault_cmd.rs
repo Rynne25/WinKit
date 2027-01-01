@@ -10,7 +10,7 @@ use vault_core::security::PasswordOptions;
 use crate::services::vault_service::{
     self, ArchiveDecryptDto, ArchiveExportDto, GeneratedPasswordDto, ImportResultDto,
     MigratedOtpEntryDto, MigratedOtpEntryInput, ParsedOtpAuthDto, SaveApiUrlDto, TotpCodeDto,
-    TotpRefreshItem, UriDto, VaultSessionStatus, VaultState,
+    TotpRefreshItem, UriDto, VaultMode, VaultSessionStatus, VaultState,
 };
 
 #[tauri::command]
@@ -31,8 +31,9 @@ pub async fn vault_login(
     api_url: String,
     pin: String,
     remember: bool,
+    mode: Option<VaultMode>,
 ) -> Result<VaultSessionStatus, String> {
-    vault_service::login(&state, api_url, pin, remember).await
+    vault_service::login(&state, api_url, pin, remember, mode).await
 }
 
 #[tauri::command]

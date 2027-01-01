@@ -24,6 +24,118 @@
     "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/brave.png"
   },
   {
+    "id": "vivaldi",
+    "name": "Vivaldi",
+    "summary": "Trình duyệt tùy biến sâu với quản lý tab theo nhóm và thanh công cụ bên.",
+    "category": "Trình duyệt",
+    "wingetId": "Vivaldi.Vivaldi",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/vivaldi.png"
+  },
+  {
+    "id": "ollama",
+    "name": "Ollama",
+    "summary": "Chạy mô hình ngôn ngữ lớn cục bộ qua dòng lệnh và API tương thích OpenAI.",
+    "category": "AI",
+    "wingetId": "Ollama.Ollama",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/ollama.png"
+  },
+  {
+    "id": "lm-studio",
+    "name": "LM Studio",
+    "summary": "Giao diện máy tính để tải và chạy mô hình AI mã nguồn mở ngay trên máy.",
+    "category": "AI",
+    "wingetId": "ElementLabs.LMStudio",
+    "iconUrl": "https://cdn.simpleicons.org/lmstudio/9CA3AF"
+  },
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "summary": "Ứng dụng máy tính chính thức của OpenAI để trò chuyện và xử lý công việc bằng AI.",
+    "category": "AI",
+    "wingetId": "OpenAI.ChatGPT",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/chatgpt.png"
+  },
+  {
+    "id": "claude-desktop",
+    "name": "Claude Desktop",
+    "summary": "Ứng dụng máy tính của Anthropic hỗ trợ hội thoại AI và kết nối công cụ MCP.",
+    "category": "AI",
+    "wingetId": "Anthropic.Claude",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/claude-ai.png"
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "summary": "Tác nhân lập trình dòng lệnh của Anthropic giúp đọc sửa và kiểm thử mã nguồn.",
+    "category": "AI",
+    "wingetId": "Anthropic.ClaudeCode",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/claude-ai.png"
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "summary": "Trình biên tập mã nguồn tích hợp AI giúp hoàn thiện và tái cấu trúc nhanh.",
+    "category": "AI",
+    "wingetId": "Anysphere.Cursor",
+    "iconUrl": "https://cdn.simpleicons.org/cursor/9CA3AF"
+  },
+  {
+    "id": "codex-cli",
+    "name": "Codex CLI",
+    "summary": "Công cụ lập trình AI dòng lệnh của OpenAI chạy trực tiếp trong thư mục dự án.",
+    "category": "AI",
+    "wingetId": "OpenAI.Codex",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/openai.png"
+  },
+  {
+    "id": "antigravity",
+    "name": "Google Antigravity",
+    "summary": "Môi trường phát triển tích hợp tác nhân AI của Google cho quy trình đa luồng.",
+    "category": "AI",
+    "wingetId": "Google.Antigravity",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png"
+  },
+  {
+    "id": "jan",
+    "name": "Jan",
+    "summary": "Ứng dụng trò chuyện AI ngoại tuyến mã nguồn mở ưu tiên quyền riêng tư.",
+    "category": "AI",
+    "wingetId": "Jan.Jan",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jan.png"
+  },
+  {
+    "id": "cherry-studio",
+    "name": "Cherry Studio",
+    "summary": "Trình khách AI đa nhà cung cấp hỗ trợ kho tri thức và nhiều mô hình cùng lúc.",
+    "category": "AI",
+    "wingetId": "kangfenmao.CherryStudio",
+    "iconUrl": "https://raw.githubusercontent.com/CherryHQ/cherry-studio/main/build/icon.png"
+  },
+  {
+    "id": "comfyui-desktop",
+    "name": "ComfyUI Desktop",
+    "summary": "Giao diện đồ họa theo nút để tạo ảnh và quy trình khuếch tán cục bộ.",
+    "category": "AI",
+    "wingetId": "Comfy.ComfyUI-Desktop",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/comfyui.png"
+  },
+  {
+    "id": "pinokio",
+    "name": "Pinokio",
+    "summary": "Trình cài đặt và quản lý một chạm cho ứng dụng AI chạy cục bộ trên máy.",
+    "category": "AI",
+    "wingetId": "pinokiocomputer.pinokio",
+    "iconUrl": "https://raw.githubusercontent.com/pinokiocomputer/pinokio/main/build/icon.png"
+  },
+  {
+    "id": "trae",
+    "name": "Trae",
+    "summary": "Trình biên tập mã nguồn tích hợp trợ lý AI thích nghi với quy trình lập trình.",
+    "category": "AI",
+    "wingetId": "ByteDance.Trae",
+    "iconUrl": "https://cdn.simpleicons.org/trae/9CA3AF"
+  },
+  {
     "id": "libreoffice",
     "name": "LibreOffice",
     "summary": "Bộ ứng dụng văn phòng miễn phí thay thế Word, Excel và PowerPoint.",
@@ -54,6 +166,30 @@
     "category": "Văn phòng",
     "wingetId": "Obsidian.Obsidian",
     "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/obsidian.png"
+  },
+  {
+    "id": "notion",
+    "name": "Notion",
+    "summary": "Không gian ghi chú và quản lý dự án hợp nhất cho cá nhân lẫn đội nhóm.",
+    "category": "Văn phòng",
+    "wingetId": "Notion.Notion",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/notion.png"
+  },
+  {
+    "id": "slack",
+    "name": "Slack",
+    "summary": "Nền tảng nhắn tin công việc theo kênh giúp cộng tác nhóm rõ ràng.",
+    "category": "Văn phòng",
+    "wingetId": "SlackTechnologies.Slack",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/slack.png"
+  },
+  {
+    "id": "zoom",
+    "name": "Zoom Workplace",
+    "summary": "Ứng dụng họp trực tuyến và gọi video ổn định cho học tập và làm việc.",
+    "category": "Văn phòng",
+    "wingetId": "Zoom.Zoom",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/zoom.png"
   },
   {
     "id": "vscode",
@@ -96,6 +232,78 @@
     "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/windows-terminal.png"
   },
   {
+    "id": "docker-desktop",
+    "name": "Docker Desktop",
+    "summary": "Nền tảng đóng gói và chạy container phát triển ứng dụng cục bộ.",
+    "category": "Lập trình",
+    "wingetId": "Docker.DockerDesktop",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/docker.png"
+  },
+  {
+    "id": "postman",
+    "name": "Postman",
+    "summary": "Công cụ kiểm thử và quản lý tài liệu API REST cùng GraphQL trực quan.",
+    "category": "Lập trình",
+    "wingetId": "Postman.Postman",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/postman.png"
+  },
+  {
+    "id": "bruno",
+    "name": "Bruno",
+    "summary": "Trình kiểm thử API mã nguồn mở lưu bộ yêu cầu thành tệp ngay trong kho mã.",
+    "category": "Lập trình",
+    "wingetId": "Bruno.Bruno",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/bruno.png"
+  },
+  {
+    "id": "dbeaver",
+    "name": "DBeaver Community",
+    "summary": "Trình quản trị cơ sở dữ liệu đa năng hỗ trợ PostgreSQL và MySQL cùng SQLite.",
+    "category": "Lập trình",
+    "wingetId": "DBeaver.DBeaver.Community",
+    "iconUrl": "https://cdn.simpleicons.org/dbeaver/9CA3AF"
+  },
+  {
+    "id": "zed",
+    "name": "Zed",
+    "summary": "Trình biên tập mã nguồn viết bằng Rust khởi động tức thì và phản hồi mượt.",
+    "category": "Lập trình",
+    "wingetId": "ZedIndustries.Zed",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/zed.png"
+  },
+  {
+    "id": "warp",
+    "name": "Warp",
+    "summary": "Ứng dụng dòng lệnh hiện đại theo khối lệnh hỗ trợ gợi ý và hoàn thành nhanh.",
+    "category": "Lập trình",
+    "wingetId": "Warp.Warp",
+    "iconUrl": "https://cdn.simpleicons.org/warp/9CA3AF"
+  },
+  {
+    "id": "jetbrains-toolbox",
+    "name": "JetBrains Toolbox",
+    "summary": "Trình quản lý cài đặt và cập nhật toàn bộ bộ công cụ lập trình JetBrains.",
+    "category": "Lập trình",
+    "wingetId": "JetBrains.Toolbox",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jetbrains-toolbox.png"
+  },
+  {
+    "id": "github-cli",
+    "name": "GitHub CLI",
+    "summary": "Công cụ dòng lệnh chính thức thao tác kho mã và pull request trên GitHub.",
+    "category": "Lập trình",
+    "wingetId": "GitHub.cli",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/github.png"
+  },
+  {
+    "id": "rustup",
+    "name": "Rustup",
+    "summary": "Trình cài đặt và quản lý phiên bản trình biên dịch Rust cùng công cụ Cargo.",
+    "category": "Lập trình",
+    "wingetId": "Rustlang.Rustup",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/rust.png"
+  },
+  {
     "id": "vlc",
     "name": "VLC Media Player",
     "summary": "Trình phát video và âm thanh mở được hầu hết định dạng phổ biến.",
@@ -118,6 +326,38 @@
     "category": "Đa phương tiện",
     "wingetId": "GIMP.GIMP",
     "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gimp.png"
+  },
+  {
+    "id": "figma",
+    "name": "Figma",
+    "summary": "Công cụ thiết kế giao diện và nguyên mẫu cộng tác thời gian thực.",
+    "category": "Đa phương tiện",
+    "wingetId": "Figma.Figma",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/figma.png"
+  },
+  {
+    "id": "blender",
+    "name": "Blender",
+    "summary": "Bộ phần mềm dựng hình 3D và hoạt họa mã nguồn mở đầy đủ tính năng.",
+    "category": "Đa phương tiện",
+    "wingetId": "BlenderFoundation.Blender",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/blender.png"
+  },
+  {
+    "id": "audacity",
+    "name": "Audacity",
+    "summary": "Trình thu âm và biên tập âm thanh nhiều rãnh miễn phí dễ sử dụng.",
+    "category": "Đa phương tiện",
+    "wingetId": "Audacity.Audacity",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/audacity.png"
+  },
+  {
+    "id": "handbrake",
+    "name": "HandBrake",
+    "summary": "Công cụ chuyển đổi và nén định dạng video mã nguồn mở chất lượng cao.",
+    "category": "Đa phương tiện",
+    "wingetId": "HandBrake.HandBrake",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/handbrake.png"
   },
   {
     "id": "discord",
@@ -205,6 +445,53 @@
     "category": "Tiện ích",
     "wingetId": "Cloudflare.Warp",
     "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/cloudflare-zero-trust.png"
+  },
+  {
+    "id": "bitwarden",
+    "name": "Bitwarden",
+    "summary": "Trình quản lý mật khẩu mã nguồn mở đồng bộ đa nền tảng an toàn.",
+    "category": "Tiện ích",
+    "wingetId": "Bitwarden.Bitwarden",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/bitwarden.png"
+  },
+  {
+    "id": "keepassxc",
+    "name": "KeePassXC",
+    "summary": "Kho lưu trữ mật khẩu ngoại tuyến mã hóa mạnh không phụ thuộc đám mây.",
+    "category": "Tiện ích",
+    "wingetId": "KeePassXCTeam.KeePassXC",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/keepassxc.png"
+  },
+  {
+    "id": "localsend",
+    "name": "LocalSend",
+    "summary": "Gửi tệp nhanh giữa máy tính và điện thoại qua mạng nội bộ không cần internet.",
+    "category": "Tiện ích",
+    "wingetId": "LocalSend.LocalSend",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/localsend.png"
+  },
+  {
+    "id": "tailscale",
+    "name": "Tailscale",
+    "summary": "Tạo mạng riêng ảo bảo mật giữa các thiết bị dựa trên giao thức WireGuard.",
+    "category": "Tiện ích",
+    "wingetId": "Tailscale.Tailscale",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/tailscale.png"
+  },
+  {
+    "id": "wiztree",
+    "name": "WizTree",
+    "summary": "Quét và hiển thị trực quan dung lượng ổ đĩa cực nhanh để dọn dẹp tệp lớn.",
+    "category": "Tiện ích",
+    "wingetId": "AntibodySoftware.WizTree"
+  },
+  {
+    "id": "qbittorrent",
+    "name": "qBittorrent",
+    "summary": "Trình tải tệp BitTorrent mã nguồn mở gọn nhẹ và không kèm quảng cáo.",
+    "category": "Tiện ích",
+    "wingetId": "qBittorrent.qBittorrent",
+    "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/qbittorrent.png"
   },
   {
     "id": "zalo",

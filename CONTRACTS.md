@@ -6,6 +6,11 @@ All JSON fields use `camelCase`. All errors returned from Tauri commands are `St
 ## Module Ownership
 
 - `@scaffold`: `package.json`, `vite.config.ts`, `tsconfig*.json`, `index.html`, `config.json`, `catalog/*.json`, `CONTRACTS.md`, `README.md`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/build.rs`, `src-tauri/capabilities/default.json`, `src-tauri/icons/*`, `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/models/*`, `src/vite-env.d.ts`
+- `@backend-local`:
+  - `src-tauri/src/services/local_vault_service.rs` (AES-256-GCM encrypted Offline Local Vault stored at `%LOCALAPPDATA%\WinKit\local-vault.enc`)
+  - `src-tauri/src/services/vault_service.rs` (dual-mode `local` | `remote` routing)
+  - `src-tauri/src/commands/vault_cmd.rs`
+  - `src/types/vault.ts`, `src/services/vaultClient.ts`, `src/services/previewBridge.ts`
 - `@backend-core`:
   - `src-tauri/src/services/mod.rs` (exports ALL services below)
   - `src-tauri/src/services/config_service.rs`
@@ -344,13 +349,14 @@ URL persistence (`%LOCALAPPDATA%\WinKit\vault_settings.json`):
 - Automatically updated on successful `vault_login` and preserved on `vault_logout`. `vault_save_api_url` updates or clears it (empty string clears the override).
 
 Session storage:
-- Active cookie stays in RAM (`tauri::State<VaultState>`).
-- Optional "Ghi nhớ phiên" persists `{ apiUrl, cookie }` in Windows Credential Manager (`WinKit/2FAVaultSession`, `CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`), never in plaintext JSON on disk.
-- HTTP `401` on any authenticated Vault request automatically clears the in-memory session cookie.
-- `vault_change_pin` refreshes the stored cookie in RAM (and in Credential Manager if remembered) when the Worker returns a fresh `Set-Cookie`.
+- Remote mode: active cookie stays in RAM (`tauri::State<VaultState>`), and optional "Ghi nhớ phiên" persists `{ apiUrl, cookie }` in Windows Credential Manager (`WinKit/2FAVaultSession`, `CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`).
+- Local mode (Community Offline Vault): encrypted vault file `%LOCALAPPDATA%\WinKit\local-vault.enc` (`WINKIT_LOCAL_VAULT_V1`, wrapping `vault_core::security::{encrypt_vault_archive, decrypt_vault_archive}` AES-256-GCM + PBKDF2-HMAC-SHA256) with optional Duress decoy archive; decrypted data stays in RAM while unlocked, and optional "Ghi nhớ phiên" persists the local PIN in Windows Credential Manager (`WinKit/2FAVaultLocalSession`, `CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`), never in plaintext JSON on disk.
+- HTTP `401` on any authenticated Remote Vault request automatically clears the in-memory session cookie.
+- `vault_change_pin` refreshes the stored cookie in RAM/Credential Manager (Remote mode) or re-encrypts `local-vault.enc` and updates `WinKit/2FAVaultLocalSession` if remembered (Local mode).
 - `vault_get_status` / `vault_try_restore_session` / `vault_login` / `vault_logout` return `VaultSessionStatus`:
-  `{ configuredUrl, activeUrl, authenticated, hasCookie, isDecoy, remembered, serverTime, sessionExpiresAt?, autoLockSeconds }`.
-- `autoLockSeconds` is synced best-effort from `GET /api/settings` on login/restore (non-decoy) and updated on `vault_get_settings` / `vault_update_prefs`.
+  `{ configuredUrl, activeUrl, authenticated, hasCookie, isDecoy, remembered, serverTime, sessionExpiresAt?, autoLockSeconds, mode, hasLocalVault }` where `mode: "local" | "remote"`.
+- `autoLockSeconds` is synced best-effort from `GET /api/settings` on login/restore (Remote, non-decoy) or from `securityPrefs.autoLockMinutes` (Local, non-decoy), and updated on `vault_get_settings` / `vault_update_prefs`.
+- Cloud-only commands in Local mode (`vault_create_share`, `vault_update_telegram`, `vault_test_telegram`, and `vault_consume_share` when `configuredUrl` is empty) return a clear Vietnamese error explaining Cloud Worker mode is required.
 
 All 42 `vault_*` commands:
 
@@ -358,7 +364,7 @@ All 42 `vault_*` commands:
 |---|---|---|
 | `vault_get_status` | `{}` | `Result<VaultSessionStatus, String>` |
 | `vault_try_restore_session` | `{}` | `Result<VaultSessionStatus, String>` |
-| `vault_login` | `{ apiUrl, pin, remember }` | `Result<VaultSessionStatus, String>` |
+| `vault_login` | `{ apiUrl, pin, remember, mode? }` | `Result<VaultSessionStatus, String>` |
 | `vault_logout` | `{ forgetRemembered }` | `Result<VaultSessionStatus, String>` |
 | `vault_list_accounts` | `{ trash }` | `Result<serde_json::Value, String>` |
 | `vault_refresh_totps` | `{ items, unixSeconds? }` | `Result<HashMap<String, TotpCodeDto>, String>` |

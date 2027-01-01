@@ -14,6 +14,7 @@ import type {
   ToolResult,
   TweakItem,
 } from "../types/contracts";
+import type { VaultMode } from "../types/vault";
 
 import rawConfig from "../../config.json";
 import rawManifest from "../../catalog/manifest.json";
@@ -152,14 +153,33 @@ export function emitPreviewJobs(events: JobProgressEvent[]) {
 
 function getPreviewParams() {
   if (typeof window === "undefined") {
-    return { preflightMode: null as string | null, page: null as string | null, drawer: false, modal: false };
+    return {
+      preflightMode: null as string | null,
+      page: null as string | null,
+      drawer: false,
+      modal: false,
+      vaultMode: null as VaultMode | null,
+      hasLocalVault: null as boolean | null,
+    };
   }
   const sp = new URLSearchParams(window.location.search);
+  const rawVaultMode = sp.get("vaultMode");
+  const rawHasLocal = sp.get("hasLocalVault");
   return {
     preflightMode: sp.get("preflight"),
     page: sp.get("page"),
     drawer: sp.get("drawer") === "1",
     modal: sp.get("modal") === "1",
+    vaultMode:
+      rawVaultMode === "local" || rawVaultMode === "remote"
+        ? (rawVaultMode as VaultMode)
+        : null,
+    hasLocalVault:
+      rawHasLocal === "1" || rawHasLocal === "true"
+        ? true
+        : rawHasLocal === "0" || rawHasLocal === "false"
+        ? false
+        : null,
   };
 }
 
@@ -200,6 +220,13 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const previewBridge = {
   getParams: getPreviewParams,
+  getVaultPreviewDefaults(): { mode: VaultMode; hasLocalVault: boolean } {
+    const p = getPreviewParams();
+    return {
+      mode: p.vaultMode ?? "remote",
+      hasLocalVault: p.hasLocalVault ?? false,
+    };
+  },
   setListener(handler: ((event: JobProgressEvent) => void) | null) {
     previewProgressListener = handler;
   },

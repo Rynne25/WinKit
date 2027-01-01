@@ -41,10 +41,6 @@ const RISK_META: Record<TweakRisk, { tone: BadgeTone; label: string; dot: string
   caution: { tone: "error", label: "Thận trọng", dot: "var(--status-error-dot)" },
 };
 
-function shortPhrase(text: string): string {
-  return text.split(/[.,;]/)[0]?.trim() ?? text.trim();
-}
-
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
@@ -57,7 +53,12 @@ function formatBytes(bytes: number): string {
 export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
   const reduceMotion = useReducedMotion();
   const [runningId, setRunningId] = useState<string | null>(null);
-  const [lastResult, setLastResult] = useState<{ tool: ToolItem; result: ToolResult } | null>(null);
+  const [runSeq, setRunSeq] = useState(0);
+  const [lastResult, setLastResult] = useState<{
+    seq: number;
+    tool: ToolItem;
+    result: ToolResult;
+  } | null>(null);
   const [targetPath, setTargetPath] = useState("");
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -71,7 +72,9 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
         needsPath && targetPath.trim().length > 0 ? targetPath.trim() : undefined
       );
       if (result) {
-        setLastResult({ tool, result });
+        const nextSeq = runSeq + 1;
+        setRunSeq(nextSeq);
+        setLastResult({ seq: nextSeq, tool, result });
       }
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "Không thể chạy công cụ.");
@@ -85,7 +88,7 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Công cụ</h1>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:w-80">
           <Folder
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-tertiary)]"
             strokeWidth={1.75}
@@ -141,7 +144,7 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
                     className="text-[13px] leading-relaxed text-[var(--text-secondary)] line-clamp-2"
                     title={tool.summary}
                   >
-                    {shortPhrase(tool.summary)}
+                    {tool.summary}
                   </p>
                 </div>
               </div>
@@ -172,7 +175,7 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
       <AnimatePresence mode="wait">
         {lastResult ? (
           <motion.div
-            key={`${lastResult.tool.id}-${lastResult.result.message}`}
+            key={`${lastResult.tool.id}-${lastResult.seq}`}
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
             animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
@@ -182,8 +185,8 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[15px] font-semibold truncate">{lastResult.tool.name}</div>
                 <StatusBadge
-                  tone={lastResult.result.success ? "success" : "error"}
-                  label={lastResult.result.success ? "Thành công" : "Lỗi"}
+                  tone={lastResult.result.success ? "success" : "warning"}
+                  label={lastResult.result.success ? "Thành công" : "Cảnh báo"}
                   className="!py-0.5 !px-2.5 !text-[11.5px]"
                 />
               </div>
@@ -203,15 +206,31 @@ export function ToolsPage({ tools, onRunTool }: ToolsPageProps) {
               ) : null}
 
               {lastResult.result.details.length > 0 ? (
-                <dl className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-2 pt-3 border-t border-[var(--border-subtle)] m-0">
-                  {lastResult.result.details.map((row, idx) => (
-                    <div key={`${row.label}-${idx}`} className="flex items-baseline justify-between gap-3">
-                      <dt className="text-[12.5px] text-[var(--text-tertiary)] shrink-0">{row.label}</dt>
-                      <dd className="text-[12.5px] font-medium text-right m-0 tabular-nums break-words">
-                        {row.value}
-                      </dd>
-                    </div>
-                  ))}
+                <dl className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-2.5 pt-3 border-t border-[var(--border-subtle)] m-0">
+                  {lastResult.result.details.map((row, idx) => {
+                    const isLong = row.value.length > 64;
+                    return (
+                      <div
+                        key={`${row.label}-${idx}`}
+                        className={
+                          isLong
+                            ? "flex flex-col gap-0.5 md:col-span-2 xl:col-span-3"
+                            : "flex items-baseline justify-between gap-3"
+                        }
+                      >
+                        <dt className="text-[12.5px] text-[var(--text-tertiary)] shrink-0">
+                          {row.label}
+                        </dt>
+                        <dd
+                          className={`text-[12.5px] font-medium m-0 tabular-nums break-words ${
+                            isLong ? "text-left text-[var(--text-secondary)]" : "text-right"
+                          }`}
+                        >
+                          {row.value}
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
               ) : null}
             </GlassCard>

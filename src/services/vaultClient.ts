@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { previewBridge } from "./previewBridge";
 import { isPreviewMode, isTauriRuntime } from "./tauriClient";
 import type {
   VaultAccount,
@@ -17,6 +18,7 @@ import type {
   VaultImportResult,
   VaultListAccountsResult,
   VaultMigratedOtpEntry,
+  VaultMode,
   VaultOtpConfig,
   VaultParsedOtpauth,
   VaultPasswordOptions,
@@ -78,6 +80,8 @@ interface MockShareRecord {
 }
 
 interface MockState {
+  mode: VaultMode;
+  hasLocalVault: boolean;
   configuredUrl: string;
   activeUrl: string;
   authenticated: boolean;
@@ -236,7 +240,11 @@ function createMockState(): MockState {
     },
   ];
 
+  const previewDefaults = previewBridge.getVaultPreviewDefaults();
+
   return {
+    mode: previewDefaults.mode,
+    hasLocalVault: previewDefaults.hasLocalVault,
     configuredUrl: "https://preview-vault.example.workers.dev",
     activeUrl: "",
     authenticated: false,
@@ -365,6 +373,8 @@ function mockStatus(): VaultSessionStatus {
     autoLockSeconds: Math.max(60, (s.settings.prefs.autoLockMinutes || 5) * 60),
     hasCookie: s.hasCookie,
     sessionExpiresAt: s.sessionExpiresAt,
+    mode: s.mode,
+    hasLocalVault: s.hasLocalVault,
   };
 }
 
@@ -590,13 +600,49 @@ export const vaultClient = {
     return callVaultCommand<VaultSessionStatus>("vault_try_restore_session");
   },
 
-  login: async (apiUrl: string, pin: string, remember: boolean): Promise<VaultSessionStatus> => {
+  login: async (
+    apiUrl: string,
+    pin: string,
+    remember: boolean,
+    mode?: VaultMode
+  ): Promise<VaultSessionStatus> => {
     if (isPreviewMode()) {
+      const s = getMock();
+      const targetMode: VaultMode = mode ?? (apiUrl.trim() ? "remote" : "local");
+      if (targetMode === "local") {
+        if (pin.trim().length === 0) {
+          throw new Error("Vui lòng nhập mã PIN để mở khóa 2FA Vault.");
+        }
+        if (!s.hasLocalVault) {
+          if (pin.length < 4) {
+            throw new Error("Mã PIN Local Vault tối thiểu 4 ký tự.");
+          }
+          s.primaryPin = pin;
+          s.hasLocalVault = true;
+          s.isDecoy = false;
+        } else {
+          const isDecoy = Boolean(s.duressPin && pin === s.duressPin);
+          const isPrimary = pin === s.primaryPin;
+          if (!isPrimary && !isDecoy) {
+            throw new Error("Mã PIN không chính xác.");
+          }
+          s.isDecoy = isDecoy;
+        }
+        s.mode = "local";
+        s.activeUrl = "";
+        s.authenticated = true;
+        s.remembered = remember && !s.isDecoy;
+        s.hasCookie = false;
+        s.sessionExpiresAt = null;
+        pushMockAudit("login_ok", null, { mode: "local", remember, decoy: s.isDecoy });
+        return mockStatus();
+      }
+
       const url = apiUrl.trim().replace(/\/+$/, "");
       if (!url) throw new Error("Vui lòng nhập URL API Worker.");
-      const s = getMock();
       const isDecoy = Boolean(s.duressPin && pin === s.duressPin);
       if (!isDecoy && pin.trim().length === 0) throw new Error("Mã PIN không hợp lệ.");
+      s.mode = "remote";
       s.configuredUrl = url;
       s.activeUrl = url;
       s.authenticated = true;
@@ -604,10 +650,15 @@ export const vaultClient = {
       s.remembered = remember && !isDecoy;
       s.hasCookie = true;
       s.sessionExpiresAt = Date.now() + 24 * 3600 * 1000;
-      pushMockAudit("login_ok", null, { remember, decoy: isDecoy });
+      pushMockAudit("login_ok", null, { mode: "remote", remember, decoy: isDecoy });
       return mockStatus();
     }
-    return callVaultCommand<VaultSessionStatus>("vault_login", { apiUrl, pin, remember });
+    return callVaultCommand<VaultSessionStatus>("vault_login", {
+      apiUrl,
+      pin,
+      remember,
+      mode,
+    });
   },
 
   logout: async (forgetRemembered: boolean): Promise<VaultSessionStatus> => {
@@ -1148,8 +1199,8 @@ export const vaultClient = {
       const activeCount = s.accounts.filter((a) => a.deletedAt == null).length;
       const snapshot: VaultSnapshot = {
         id: `snap-${Date.now()}`,
-        label: "manual-snapshot",
-        storage: s.settings.r2Configured ? "r2" : "d1",
+        label: s.mode === "local" ? "manual" : "manual-snapshot",
+        storage: s.mode === "local" ? "local" : s.settings.r2Configured ? "r2" : "d1",
         accountCount: activeCount,
         sizeBytes: 1200 + activeCount * 960,
         createdAt: Date.now(),
@@ -1173,6 +1224,11 @@ export const vaultClient = {
   createShare: async (input: VaultShareCreateRequest): Promise<VaultShareCreateResponse> => {
     if (isPreviewMode()) {
       const s = getMock();
+      if (s.mode === "local") {
+        throw new Error(
+          "Tính năng tạo liên kết chia sẻ một lần chỉ khả dụng ở chế độ Cloud Worker (Remote)."
+        );
+      }
       const acc = s.accounts.find((a) => a.id === input.accountId);
       if (!acc) throw new Error("Không tìm thấy tài khoản.");
       const token = `shr_${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 8)}`;
@@ -1204,7 +1260,13 @@ export const vaultClient = {
 
   consumeShare: async (token: string): Promise<{ ok: boolean; payload: VaultSharePayload }> => {
     if (isPreviewMode()) {
-      const rec = getMock().shares[token];
+      const s = getMock();
+      if (s.mode === "local" && !s.configuredUrl.trim()) {
+        throw new Error(
+          "Tính năng mở liên kết chia sẻ yêu cầu cấu hình URL Cloud Worker (Remote)."
+        );
+      }
+      const rec = s.shares[token];
       if (!rec) throw new Error("Liên kết chia sẻ không tồn tại hoặc đã hết hạn.");
       if (rec.expiresAt < Date.now() || rec.views >= rec.maxViews) {
         delete getMock().shares[token];
@@ -1263,6 +1325,11 @@ export const vaultClient = {
   ): Promise<{ ok: boolean; enabled: boolean; tokenConfigured: boolean; chatIdMasked: string }> => {
     if (isPreviewMode()) {
       const s = getMock();
+      if (s.mode === "local") {
+        throw new Error(
+          "Tính năng thông báo Telegram Bot chỉ khả dụng ở chế độ Cloud Worker (Remote)."
+        );
+      }
       if (config.botToken.trim()) s.telegramToken = config.botToken.trim();
       if (config.chatId.trim()) s.telegramChatId = config.chatId.trim();
       s.settings.telegramEnabled = config.enabled;
@@ -1292,6 +1359,11 @@ export const vaultClient = {
   testTelegram: async (): Promise<{ ok: boolean }> => {
     if (isPreviewMode()) {
       const s = getMock();
+      if (s.mode === "local") {
+        throw new Error(
+          "Tính năng thông báo Telegram Bot chỉ khả dụng ở chế độ Cloud Worker (Remote)."
+        );
+      }
       if (!s.telegramToken || !s.telegramChatId) {
         throw new Error("Chưa cấu hình Bot Token hoặc Chat ID Telegram.");
       }

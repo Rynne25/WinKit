@@ -5,6 +5,7 @@ import {
   Database,
   FolderPlus,
   Globe,
+  HardDrive,
   KeyRound,
   Loader2,
   Plus,
@@ -18,6 +19,7 @@ import { GlassCard } from "../GlassCard";
 import { StatusBadge } from "../StatusBadge";
 import { vaultClient } from "../../services/vaultClient";
 import type {
+  VaultMode,
   VaultSecurityPrefs,
   VaultSessionStatus,
   VaultSettingsOverview,
@@ -28,6 +30,7 @@ import { DEFAULT_SECURITY_PREFS } from "../../types/vault";
 
 export interface VaultSettingsTabProps {
   session: VaultSessionStatus;
+  mode?: VaultMode;
   spaces: VaultSpace[];
   spaceAccountCounts: Record<string, number>;
   onOpenChangePin: () => void;
@@ -71,6 +74,7 @@ function formatBytes(bytes: number): string {
 
 export function VaultSettingsTab({
   session,
+  mode,
   spaces,
   spaceAccountCounts,
   onOpenChangePin,
@@ -80,6 +84,8 @@ export function VaultSettingsTab({
   onSpacesChanged,
   onToast,
 }: VaultSettingsTabProps) {
+  const effectiveMode = mode ?? session.mode ?? "remote";
+  const isLocalMode = effectiveMode === "local";
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<VaultSettingsOverview | null>(null);
   const [snapshots, setSnapshots] = useState<VaultSnapshot[]>([]);
@@ -353,44 +359,86 @@ export function VaultSettingsTab({
       ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 1. Connection & Worker URL */}
+        {/* 1. Connection & Storage Mode */}
         <GlassCard spotlight={false} className="p-5 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-[var(--radius-sm)] flex items-center justify-center bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
-                <Globe className="h-4 w-4" strokeWidth={1.75} />
+                {isLocalMode ? (
+                  <HardDrive className="h-4 w-4" strokeWidth={1.75} />
+                ) : (
+                  <Globe className="h-4 w-4" strokeWidth={1.75} />
+                )}
               </div>
               <div>
-                <h3 className="text-[14.5px] font-semibold">Kết nối & Bảo mật URL</h3>
+                <h3 className="text-[14.5px] font-semibold">
+                  {isLocalMode ? "Kho Cục Bộ (Offline)" : "Kết nối & Bảo mật URL"}
+                </h3>
                 <p className="text-[12px] text-[var(--text-tertiary)]">
-                  Endpoint Cloudflare Worker đang sử dụng
+                  {isLocalMode
+                    ? "Lưu trữ mã hóa độc lập ngay trên máy Windows"
+                    : "Endpoint Cloudflare Worker đang sử dụng"}
                 </p>
               </div>
             </div>
+            {isLocalMode ? <StatusBadge tone="success" label="AES-256-GCM" /> : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge
-              tone={session.hasCookie || session.authenticated ? "success" : "warning"}
-              label={
-                session.hasCookie || session.authenticated
-                  ? "Cookie phiên: Hợp lệ"
-                  : "Cookie phiên: Chưa có"
-              }
-            />
-            <StatusBadge
-              tone={overview?.r2Configured ? "success" : "neutral"}
-              label={overview?.r2Configured ? "R2 Backup: Đã bật" : "R2 Backup: Chưa cấu hình"}
-            />
-            <StatusBadge
-              tone={session.remembered ? "success" : "neutral"}
-              label={session.remembered ? "Ghi nhớ: Windows CredMan" : "Ghi nhớ: Tắt"}
-            />
-          </div>
+          {isLocalMode ? (
+            <div
+              className="rounded-[var(--radius-sm)] p-3 flex items-start gap-2.5 text-[12.5px]"
+              style={{
+                backgroundColor: "var(--status-success-bg)",
+                border: "1px solid var(--status-success-border)",
+                color: "var(--status-success-fg)",
+              }}
+            >
+              <Shield className="h-4 w-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-medium">
+                  Đang chạy Kho Cục Bộ (mã hóa AES-256-GCM trên máy)
+                </div>
+                <div className="text-[11.5px] opacity-90">
+                  Dữ liệu được dẫn xuất khóa PBKDF2 từ mã PIN của bạn và lưu tại máy này. Bạn có thể nhập URL Cloud Worker bên dưới nếu muốn chuẩn bị cho đồng bộ đa thiết bị.
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge
+                tone={session.hasCookie || session.authenticated ? "success" : "warning"}
+                label={
+                  session.hasCookie || session.authenticated
+                    ? "Cookie phiên: Hợp lệ"
+                    : "Cookie phiên: Chưa có"
+                }
+              />
+              <StatusBadge
+                tone={overview?.r2Configured ? "success" : "neutral"}
+                label={overview?.r2Configured ? "R2 Backup: Đã bật" : "R2 Backup: Chưa cấu hình"}
+              />
+              <StatusBadge
+                tone={session.remembered ? "success" : "neutral"}
+                label={session.remembered ? "Ghi nhớ: Windows CredMan" : "Ghi nhớ: Tắt"}
+              />
+            </div>
+          )}
+
+          {isLocalMode ? (
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge
+                tone={session.remembered ? "success" : "neutral"}
+                label={session.remembered ? "Ghi nhớ: Windows CredMan" : "Ghi nhớ: Tắt"}
+              />
+              <StatusBadge tone="neutral" label="Không gửi dữ liệu ra ngoài" withDot={false} />
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <label className="text-[12px] text-[var(--text-secondary)]">
-              URL Worker (lưu cục bộ tại máy này)
+              {isLocalMode
+                ? "URL Cloud Worker (tùy chọn lưu cục bộ để chuyển sang Cloud)"
+                : "URL Worker (lưu cục bộ tại máy này)"}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -410,7 +458,7 @@ export function VaultSettingsTab({
                 <span>Lưu</span>
               </button>
             </div>
-            {session.activeUrl ? (
+            {!isLocalMode && session.activeUrl ? (
               <p className="text-[11.5px] text-[var(--text-tertiary)] truncate">
                 Đang kết nối: <span className="font-mono">{session.activeUrl}</span>
               </p>
@@ -436,7 +484,9 @@ export function VaultSettingsTab({
           </div>
 
           <p className="text-[12.5px] text-[var(--text-secondary)]">
-            Khi đổi mã PIN, Worker sẽ làm mới cookie phiên (`session_version`) và đồng bộ lại Windows Credential Manager nếu bạn đang bật ghi nhớ phiên.
+            {mode === "local"
+              ? "Khi đổi mã PIN, tệp Kho Cục Bộ AES-256-GCM sẽ được mã hóa lại bằng khóa mới và đồng bộ phiên lưu trên máy."
+              : "Khi đổi mã PIN, Worker sẽ làm mới cookie phiên (`session_version`) và đồng bộ lại Windows Credential Manager nếu bạn đang bật ghi nhớ phiên."}
           </p>
 
           <div className="flex justify-end">
@@ -625,31 +675,44 @@ export function VaultSettingsTab({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <StatusBadge
-              tone={overview?.telegramTokenConfigured ? "success" : "neutral"}
-              label={overview?.telegramTokenConfigured ? "Token: Đã lưu" : "Token: Chưa đặt"}
-            />
-            {overview?.telegramChatIdMasked ? (
-              <StatusBadge
-                tone="neutral"
-                label={`Chat: ${overview.telegramChatIdMasked}`}
-                withDot={false}
-              />
-            ) : null}
+            {isLocalMode ? (
+              <StatusBadge tone="neutral" label="Khả dụng khi kết nối Cloud Worker" withDot={false} />
+            ) : (
+              <>
+                <StatusBadge
+                  tone={overview?.telegramTokenConfigured ? "success" : "neutral"}
+                  label={overview?.telegramTokenConfigured ? "Token: Đã lưu" : "Token: Chưa đặt"}
+                />
+                {overview?.telegramChatIdMasked ? (
+                  <StatusBadge
+                    tone="neutral"
+                    label={`Chat: ${overview.telegramChatIdMasked}`}
+                    withDot={false}
+                  />
+                ) : null}
+              </>
+            )}
           </div>
         </div>
 
-        <label className="flex items-center gap-2.5 text-[13px] font-medium cursor-pointer">
+        {isLocalMode ? (
+          <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+            Khả dụng khi kết nối Cloud Worker. Kho Cục Bộ chạy hoàn toàn ngoại tuyến nên không gửi thông báo qua Telegram Bot.
+          </div>
+        ) : null}
+
+        <label className={`flex items-center gap-2.5 text-[13px] font-medium ${isLocalMode ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}>
           <input
             type="checkbox"
             checked={tgEnabled}
+            disabled={isLocalMode}
             onChange={(e) => setTgEnabled(e.target.checked)}
             className="h-4 w-4 rounded accent-[var(--accent-bg)]"
           />
           <span>Bật gửi cảnh báo qua Bot Telegram</span>
         </label>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 ${isLocalMode ? "opacity-60" : ""}`}>
           <label className="space-y-1.5">
             <span className="text-[12px] text-[var(--text-secondary)]">
               Bot Token (để trống để giữ nguyên token cũ)
@@ -657,6 +720,7 @@ export function VaultSettingsTab({
             <input
               type="password"
               value={tgToken}
+              disabled={isLocalMode}
               onChange={(e) => setTgToken(e.target.value)}
               placeholder={overview?.telegramTokenConfigured ? "••••••••••••••••" : "123456:ABC-DEF..."}
               className="glass-input font-mono"
@@ -669,6 +733,7 @@ export function VaultSettingsTab({
             <input
               type="text"
               value={tgChatId}
+              disabled={isLocalMode}
               onChange={(e) => setTgChatId(e.target.value)}
               placeholder={overview?.telegramChatIdMasked || "Để trống để giữ nguyên"}
               className="glass-input font-mono"
@@ -676,29 +741,32 @@ export function VaultSettingsTab({
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center gap-5 text-[13px]">
-          <label className="flex items-center gap-2 cursor-pointer">
+        <div className={`flex flex-wrap items-center gap-5 text-[13px] ${isLocalMode ? "opacity-60" : ""}`}>
+          <label className={`flex items-center gap-2 ${isLocalMode ? "cursor-not-allowed" : "cursor-pointer"}`}>
             <input
               type="checkbox"
               checked={tgLoginOk}
+              disabled={isLocalMode}
               onChange={(e) => setTgLoginOk(e.target.checked)}
               className="h-4 w-4 rounded accent-[var(--accent-bg)]"
             />
             <span>Đăng nhập thành công</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className={`flex items-center gap-2 ${isLocalMode ? "cursor-not-allowed" : "cursor-pointer"}`}>
             <input
               type="checkbox"
               checked={tgLoginFail}
+              disabled={isLocalMode}
               onChange={(e) => setTgLoginFail(e.target.checked)}
               className="h-4 w-4 rounded accent-[var(--accent-bg)]"
             />
             <span>Đăng nhập thất bại</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className={`flex items-center gap-2 ${isLocalMode ? "cursor-not-allowed" : "cursor-pointer"}`}>
             <input
               type="checkbox"
               checked={tgBackup}
+              disabled={isLocalMode}
               onChange={(e) => setTgBackup(e.target.checked)}
               className="h-4 w-4 rounded accent-[var(--accent-bg)]"
             />
@@ -710,7 +778,7 @@ export function VaultSettingsTab({
           <button
             type="button"
             className="btn-secondary"
-            disabled={testingTg || !overview?.telegramTokenConfigured}
+            disabled={isLocalMode || testingTg || !overview?.telegramTokenConfigured}
             onClick={() => void handleTestTelegram()}
           >
             {testingTg ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
@@ -719,7 +787,7 @@ export function VaultSettingsTab({
           <button
             type="button"
             className="btn-primary"
-            disabled={savingTg}
+            disabled={isLocalMode || savingTg}
             onClick={() => void handleSaveTelegram()}
           >
             {savingTg ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
@@ -728,7 +796,7 @@ export function VaultSettingsTab({
         </div>
       </GlassCard>
 
-      {/* 6. Snapshots (D1/R2 Backup) */}
+      {/* 6. Snapshots (Local / D1 / R2 Backup) */}
       <GlassCard spotlight={false} className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -736,9 +804,22 @@ export function VaultSettingsTab({
               <Database className="h-4 w-4" strokeWidth={1.75} />
             </div>
             <div>
-              <h3 className="text-[14.5px] font-semibold">Snapshots (Sao lưu D1 / R2)</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[14.5px] font-semibold">
+                  {isLocalMode ? "Snapshots (Sao lưu cục bộ)" : "Snapshots (Sao lưu D1 / R2)"}
+                </h3>
+                {isLocalMode ? (
+                  <StatusBadge
+                    tone="neutral"
+                    label="R2 Cloud: Khả dụng khi kết nối Cloud Worker"
+                    withDot={false}
+                  />
+                ) : null}
+              </div>
               <p className="text-[12px] text-[var(--text-tertiary)]">
-                Ảnh chụp nhanh toàn bộ dữ liệu vault để khôi phục khi cần
+                {isLocalMode
+                  ? "Ảnh chụp nhanh toàn bộ dữ liệu cục bộ để khôi phục trên máy này (R2 cloud khả dụng khi kết nối Cloud Worker)"
+                  : "Ảnh chụp nhanh toàn bộ dữ liệu vault để khôi phục khi cần"}
               </p>
             </div>
           </div>
@@ -793,8 +874,12 @@ export function VaultSettingsTab({
                         </button>
                         <button
                           type="button"
-                          className="btn-primary !h-7 !px-2.5 !text-[12px]"
-                          style={{ backgroundColor: "#dc2626", color: "#fff", borderColor: "transparent" }}
+                          className="btn-secondary !h-7 !px-2.5 !text-[12px]"
+                          style={{
+                            backgroundColor: "var(--status-error-bg)",
+                            color: "var(--status-error-fg)",
+                            borderColor: "var(--status-error-border)",
+                          }}
                           disabled={deletingSnapId === snap.id}
                           onClick={() => void handleDeleteSnapshot(snap.id)}
                         >
@@ -867,7 +952,9 @@ export function VaultSettingsTab({
                 type="button"
                 onClick={() => setSpaceColor(color)}
                 className={`h-5 w-5 rounded-full transition-transform ${
-                  spaceColor === color ? "scale-110 ring-2 ring-white/80" : "opacity-75 hover:opacity-100"
+                  spaceColor === color
+                    ? "scale-110 ring-2 ring-[var(--text-primary)] ring-offset-1 ring-offset-[var(--surface-card)]"
+                    : "opacity-75 hover:opacity-100"
                 }`}
                 style={{ backgroundColor: color }}
                 aria-label={`Chọn màu ${color}`}
@@ -923,8 +1010,12 @@ export function VaultSettingsTab({
                         </button>
                         <button
                           type="button"
-                          className="btn-primary !h-7 !px-2 !text-[11.5px]"
-                          style={{ backgroundColor: "#dc2626", color: "#fff", borderColor: "transparent" }}
+                          className="btn-secondary !h-7 !px-2 !text-[11.5px]"
+                          style={{
+                            backgroundColor: "var(--status-error-bg)",
+                            color: "var(--status-error-fg)",
+                            borderColor: "var(--status-error-border)",
+                          }}
                           disabled={deletingSpaceId === sp.id}
                           onClick={() => void handleDeleteSpace(sp.id)}
                         >

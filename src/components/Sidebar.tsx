@@ -16,6 +16,9 @@ interface SidebarProps {
   activePage: NavPageId;
   onSelectPage: (page: NavPageId) => void;
   runningJobsCount: number;
+  errorJobsCount?: number;
+  totalJobsCount?: number;
+  jobsOpen?: boolean;
   onOpenJobs: () => void;
   catalogVersion?: string;
 }
@@ -35,6 +38,9 @@ export function Sidebar({
   activePage,
   onSelectPage,
   runningJobsCount,
+  errorJobsCount = 0,
+  totalJobsCount = 0,
+  jobsOpen = false,
   onOpenJobs,
   catalogVersion,
 }: SidebarProps) {
@@ -87,15 +93,16 @@ export function Sidebar({
         <button
           type="button"
           onClick={onOpenJobs}
-          className="nav-item justify-between"
-          title="Mở bảng tiến trình"
+          className={`nav-item justify-between ${jobsOpen ? "nav-item--active" : ""}`}
+          title={jobsOpen ? "Thu gọn hộp tiến trình" : "Mở hộp tiến trình"}
+          aria-expanded={jobsOpen}
         >
           <span className="flex items-center gap-2.5 min-w-0">
             <Activity
               className={`h-4 w-4 shrink-0 ${
-                runningJobsCount > 0 ? "text-[var(--text-primary)]" : "text-[var(--text-tertiary)]"
+                runningJobsCount > 0 || jobsOpen ? "text-[var(--text-primary)]" : "text-[var(--text-tertiary)]"
               }`}
-              strokeWidth={runningJobsCount > 0 ? 2 : 1.75}
+              strokeWidth={runningJobsCount > 0 || jobsOpen ? 2 : 1.75}
               aria-hidden="true"
             />
             <span className="truncate">Tiến trình</span>
@@ -103,6 +110,20 @@ export function Sidebar({
           {runningJobsCount > 0 ? (
             <span className="tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
               {runningJobsCount}
+            </span>
+          ) : errorJobsCount > 0 ? (
+            <span
+              className="tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
+              style={{
+                backgroundColor: "var(--status-error-bg)",
+                color: "var(--status-error-fg)",
+              }}
+            >
+              {errorJobsCount}
+            </span>
+          ) : totalJobsCount > 0 ? (
+            <span className="tabular-nums text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
+              {totalJobsCount}
             </span>
           ) : null}
         </button>

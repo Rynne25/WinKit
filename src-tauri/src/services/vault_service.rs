@@ -25,6 +25,10 @@ use vault_core::security::{
 use vault_core::totp::{build_otpauth_uri, generate_otp, parse_otpauth_uri};
 
 use crate::services::config_service;
+use crate::services::local_vault_service::{
+    self, LocalUnlockedVault, CLOUD_ONLY_SHARE_CONSUME_ERR, CLOUD_ONLY_SHARE_CREATE_ERR,
+    CLOUD_ONLY_TELEGRAM_ERR,
+};
 use crate::services::snapshot_store;
 
 pub const AUTO_LOCK_SECONDS: u64 = 300;
@@ -37,10 +41,20 @@ const CONNECT_TIMEOUT_SECONDS: u64 = 10;
 
 static VAULT_SETTINGS_LOCK: Mutex<()> = Mutex::new(());
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VaultMode {
+    #[default]
+    Remote,
+    Local,
+}
+
 #[derive(Debug, Clone)]
 struct VaultSession {
+    mode: VaultMode,
     active_url: String,
     cookie: Option<String>,
+    local_vault: Option<LocalUnlockedVault>,
     is_decoy: bool,
     remembered: bool,
     server_time: i64,
@@ -51,8 +65,10 @@ struct VaultSession {
 impl Default for VaultSession {
     fn default() -> Self {
         Self {
+            mode: VaultMode::Remote,
             active_url: String::new(),
             cookie: None,
+            local_vault: None,
             is_decoy: false,
             remembered: false,
             server_time: 0,
@@ -95,8 +111,10 @@ impl VaultState {
 
     fn clear_ram_session(&self) {
         let mut guard = self.lock_session();
+        guard.mode = VaultMode::Remote;
         guard.active_url.clear();
         guard.cookie = None;
+        guard.local_vault = None;
         guard.is_decoy = false;
         guard.remembered = false;
         guard.server_time = 0;
@@ -112,19 +130,72 @@ impl VaultState {
 
     fn status_snapshot(&self, configured_url: String) -> VaultSessionStatus {
         let guard = self.lock_session();
-        let has_saved = guard.remembered || has_remembered_credential();
+        let has_local_vault = local_vault_service::has_local_vault();
         let has_cookie = guard.cookie.is_some();
+        let is_local_authed = guard.mode == VaultMode::Local && guard.local_vault.is_some();
+        let is_remote_authed =
+            guard.mode == VaultMode::Remote && has_cookie && !guard.active_url.is_empty();
+        let has_saved = match guard.mode {
+            VaultMode::Local => {
+                guard.remembered || local_vault_service::has_remembered_local_credential()
+            }
+            VaultMode::Remote => guard.remembered || has_remembered_credential(),
+        };
+        let default_mode = if is_local_authed {
+            VaultMode::Local
+        } else if is_remote_authed {
+            VaultMode::Remote
+        } else if configured_url.trim().is_empty() && has_local_vault {
+            VaultMode::Local
+        } else {
+            VaultMode::Remote
+        };
         VaultSessionStatus {
             configured_url,
             active_url: guard.active_url.clone(),
-            authenticated: has_cookie && !guard.active_url.is_empty(),
+            authenticated: is_local_authed || is_remote_authed,
             has_cookie,
             is_decoy: guard.is_decoy,
             remembered: has_saved,
             server_time: guard.server_time,
             session_expires_at: guard.session_expires_at,
             auto_lock_seconds: guard.auto_lock_seconds,
+            mode: if is_local_authed || is_remote_authed {
+                guard.mode
+            } else {
+                default_mode
+            },
+            has_local_vault,
         }
+    }
+
+    fn is_local_active(&self) -> bool {
+        let guard = self.lock_session();
+        guard.mode == VaultMode::Local && guard.local_vault.is_some()
+    }
+
+    fn with_local_vault<T>(
+        &self,
+        f: impl FnOnce(&LocalUnlockedVault) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let guard = self.lock_session();
+        let vault = guard
+            .local_vault
+            .as_ref()
+            .ok_or_else(|| "Phiên Local Vault chưa mở khóa.".to_string())?;
+        f(vault)
+    }
+
+    fn with_local_vault_mut<T>(
+        &self,
+        f: impl FnOnce(&mut LocalUnlockedVault) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut guard = self.lock_session();
+        let vault = guard
+            .local_vault
+            .as_mut()
+            .ok_or_else(|| "Phiên Local Vault chưa mở khóa.".to_string())?;
+        f(vault)
     }
 
     fn active_credentials(&self) -> Result<(String, String), String> {
@@ -152,6 +223,8 @@ pub struct VaultSessionStatus {
     pub server_time: i64,
     pub session_expires_at: Option<i64>,
     pub auto_lock_seconds: u64,
+    pub mode: VaultMode,
+    pub has_local_vault: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -814,64 +887,79 @@ pub fn save_api_url(api_url: String) -> Result<SaveApiUrlDto, String> {
 
 pub async fn try_restore_session(state: &VaultState) -> Result<VaultSessionStatus, String> {
     let configured = configured_vault_url();
-    let Some(saved) = read_remembered_credential()? else {
-        return Ok(state.status_snapshot(configured));
-    };
-
-    let Ok(api_url) = normalize_api_url(&saved.api_url) else {
-        delete_remembered_credential();
+    if let Some(saved) = read_remembered_credential()? {
+        if let Ok(api_url) = normalize_api_url(&saved.api_url) {
+            if !saved.cookie.trim().is_empty() {
+                let url = format!("{api_url}/api/auth/status");
+                if let Ok(resp) = state
+                    .client
+                    .get(&url)
+                    .header(COOKIE, &saved.cookie)
+                    .send()
+                    .await
+                {
+                    if resp.status().is_success() {
+                        let body_text = resp.text().await.unwrap_or_default();
+                        if let Ok(parsed) = serde_json::from_str::<AuthStatusBody>(&body_text) {
+                            if parsed.authenticated && !parsed.is_decoy {
+                                {
+                                    let mut guard = state.lock_session();
+                                    guard.mode = VaultMode::Remote;
+                                    guard.active_url = api_url;
+                                    guard.cookie = Some(saved.cookie);
+                                    guard.local_vault = None;
+                                    guard.is_decoy = parsed.is_decoy;
+                                    guard.remembered = true;
+                                    guard.server_time = parsed.server_time;
+                                    guard.session_expires_at = parsed.session_expires_at;
+                                }
+                                best_effort_sync_auto_lock(state).await;
+                                return Ok(state.status_snapshot(configured));
+                            }
+                        }
+                    } else if resp.status() == StatusCode::UNAUTHORIZED {
+                        delete_remembered_credential();
+                    }
+                } else {
+                    return Ok(state.status_snapshot(configured));
+                }
+            } else {
+                delete_remembered_credential();
+            }
+        } else {
+            delete_remembered_credential();
+        }
         state.clear_ram_session();
-        return Ok(state.status_snapshot(configured));
-    };
-
-    if saved.cookie.trim().is_empty() {
-        delete_remembered_credential();
-        state.clear_ram_session();
-        return Ok(state.status_snapshot(configured));
     }
 
-    let url = format!("{api_url}/api/auth/status");
-    let response = state
-        .client
-        .get(&url)
-        .header(COOKIE, &saved.cookie)
-        .send()
-        .await;
-
-    let Ok(resp) = response else {
-        return Ok(state.status_snapshot(configured));
-    };
-
-    if resp.status() == StatusCode::UNAUTHORIZED || !resp.status().is_success() {
-        delete_remembered_credential();
-        state.clear_ram_session();
-        return Ok(state.status_snapshot(configured));
+    if local_vault_service::has_local_vault() {
+        if let Some(pin) = local_vault_service::try_load_remembered_pin() {
+            if let Ok(path) = local_vault_service::default_vault_path() {
+                if let Ok(unlocked) = local_vault_service::unlock_or_init_at(&path, &pin) {
+                    if !unlocked.is_decoy {
+                        let auto_lock_secs =
+                            (unlocked.data.security_prefs.auto_lock_minutes.clamp(1, 120) as u64)
+                                * 60;
+                        let mut guard = state.lock_session();
+                        guard.mode = VaultMode::Local;
+                        guard.active_url.clear();
+                        guard.cookie = None;
+                        guard.local_vault = Some(unlocked);
+                        guard.is_decoy = false;
+                        guard.remembered = true;
+                        guard.server_time = now_unix_millis();
+                        guard.session_expires_at = None;
+                        guard.auto_lock_seconds = auto_lock_secs;
+                        return Ok(state.status_snapshot(configured));
+                    }
+                } else {
+                    local_vault_service::delete_remembered_local_credential();
+                }
+            }
+        }
+    } else {
+        local_vault_service::delete_remembered_local_credential();
     }
-
-    let body_text = resp.text().await.unwrap_or_default();
-    let Ok(parsed) = serde_json::from_str::<AuthStatusBody>(&body_text) else {
-        delete_remembered_credential();
-        state.clear_ram_session();
-        return Ok(state.status_snapshot(configured));
-    };
-
-    if !parsed.authenticated || parsed.is_decoy {
-        delete_remembered_credential();
-        state.clear_ram_session();
-        return Ok(state.status_snapshot(configured));
-    }
-
-    {
-        let mut guard = state.lock_session();
-        guard.active_url = api_url;
-        guard.cookie = Some(saved.cookie);
-        guard.is_decoy = parsed.is_decoy;
-        guard.remembered = true;
-        guard.server_time = parsed.server_time;
-        guard.session_expires_at = parsed.session_expires_at;
-    }
-
-    best_effort_sync_auto_lock(state).await;
 
     Ok(state.status_snapshot(configured))
 }
@@ -881,7 +969,50 @@ pub async fn login(
     api_url: String,
     pin: String,
     remember: bool,
+    mode: Option<VaultMode>,
 ) -> Result<VaultSessionStatus, String> {
+    let resolved_mode = mode.unwrap_or_else(|| {
+        if api_url.trim().is_empty() {
+            VaultMode::Local
+        } else {
+            VaultMode::Remote
+        }
+    });
+
+    if resolved_mode == VaultMode::Local {
+        let path = local_vault_service::default_vault_path()?;
+        let unlocked = local_vault_service::unlock_or_init_at(&path, &pin)?;
+        let is_decoy = unlocked.is_decoy;
+        let auto_lock_secs = if is_decoy {
+            (unlocked.decoy_data.auto_lock_minutes.clamp(1, 120) as u64) * 60
+        } else {
+            (unlocked.data.security_prefs.auto_lock_minutes.clamp(1, 120) as u64) * 60
+        };
+
+        let mut stored_remembered = false;
+        if remember && !is_decoy {
+            local_vault_service::store_remembered_pin(&pin)?;
+            stored_remembered = true;
+        } else if !remember {
+            local_vault_service::delete_remembered_local_credential();
+        }
+
+        {
+            let mut guard = state.lock_session();
+            guard.mode = VaultMode::Local;
+            guard.active_url.clear();
+            guard.cookie = None;
+            guard.local_vault = Some(unlocked);
+            guard.is_decoy = is_decoy;
+            guard.remembered = stored_remembered;
+            guard.server_time = now_unix_millis();
+            guard.session_expires_at = None;
+            guard.auto_lock_seconds = auto_lock_secs;
+        }
+
+        return Ok(state.status_snapshot(configured_vault_url()));
+    }
+
     let normalized_url = normalize_api_url(&api_url)?;
     if pin.trim().is_empty() {
         return Err("Vui lòng nhập mã PIN để mở khóa 2FA Vault.".to_string());
@@ -933,8 +1064,10 @@ pub async fn login(
 
     {
         let mut guard = state.lock_session();
+        guard.mode = VaultMode::Remote;
         guard.active_url = normalized_url;
         guard.cookie = Some(cookie);
+        guard.local_vault = None;
         guard.is_decoy = parsed.is_decoy;
         guard.remembered = stored_remembered;
         guard.server_time = parsed.server_time;
@@ -954,6 +1087,12 @@ pub async fn change_pin(
     current_pin: String,
     new_pin: String,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| {
+            local_vault_service::change_pin(v, current_pin, new_pin)
+        });
+    }
+
     let payload = serde_json::json!({
         "currentPin": current_pin,
         "newPin": new_pin,
@@ -983,13 +1122,14 @@ pub async fn logout(
     state: &VaultState,
     forget_remembered: bool,
 ) -> Result<VaultSessionStatus, String> {
-    let existing = {
+    let (mode, existing) = {
         let guard = state.lock_session();
-        if !guard.active_url.is_empty() {
+        let remote = if guard.mode == VaultMode::Remote && !guard.active_url.is_empty() {
             guard.cookie.clone().map(|c| (guard.active_url.clone(), c))
         } else {
             None
-        }
+        };
+        (guard.mode, remote)
     };
 
     if let Some((base_url, cookie)) = existing {
@@ -1004,13 +1144,20 @@ pub async fn logout(
 
     state.clear_ram_session();
     if forget_remembered {
-        delete_remembered_credential();
+        if mode == VaultMode::Local {
+            local_vault_service::delete_remembered_local_credential();
+        } else {
+            delete_remembered_credential();
+        }
     }
 
     Ok(state.status_snapshot(configured_vault_url()))
 }
 
 pub async fn list_accounts(state: &VaultState, trash: bool) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault(|v| Ok(local_vault_service::list_accounts(v, trash)));
+    }
     let path = if trash {
         "/api/accounts?trash=1"
     } else {
@@ -1050,6 +1197,9 @@ pub async fn create_account(
     state: &VaultState,
     account: AccountUpsertRequest,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::create_account(v, account));
+    }
     let payload = serde_json::to_value(&account)
         .map_err(|e| format!("Không thể tuần tự hóa tài khoản: {e}"))?;
     send_authed_json(state, Method::POST, "/api/accounts", Some(payload)).await
@@ -1061,6 +1211,10 @@ pub async fn update_account(
     account: AccountUpsertRequest,
 ) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state
+            .with_local_vault_mut(|v| local_vault_service::update_account(v, &safe_id, account));
+    }
     let payload = serde_json::to_value(&account)
         .map_err(|e| format!("Không thể tuần tự hóa tài khoản: {e}"))?;
     send_authed_json(
@@ -1078,6 +1232,10 @@ pub async fn delete_account(
     hard: bool,
 ) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state
+            .with_local_vault_mut(|v| local_vault_service::delete_account(v, &safe_id, hard));
+    }
     let path = if hard {
         format!("/api/accounts/{safe_id}?hard=1")
     } else {
@@ -1088,6 +1246,9 @@ pub async fn delete_account(
 
 pub async fn restore_account(state: &VaultState, id: String) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::restore_account(v, &safe_id));
+    }
     send_authed_json(
         state,
         Method::POST,
@@ -1099,6 +1260,9 @@ pub async fn restore_account(state: &VaultState, id: String) -> Result<serde_jso
 
 pub async fn mark_checked(state: &VaultState, id: String) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::mark_checked(v, &safe_id));
+    }
     send_authed_json(
         state,
         Method::POST,
@@ -1110,6 +1274,9 @@ pub async fn mark_checked(state: &VaultState, id: String) -> Result<serde_json::
 
 pub async fn get_account_qr(state: &VaultState, id: String) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state.with_local_vault(|v| local_vault_service::get_account_qr(v, &safe_id));
+    }
     send_authed_json(
         state,
         Method::GET,
@@ -1124,6 +1291,10 @@ pub async fn get_account_versions(
     id: String,
 ) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state
+            .with_local_vault(|v| local_vault_service::get_account_versions(v, &safe_id));
+    }
     send_authed_json(
         state,
         Method::GET,
@@ -1140,6 +1311,11 @@ pub async fn import_bulk(
     space_id: Option<String>,
     replace_all: bool,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| {
+            local_vault_service::import_bulk(v, text, tags, space_id, replace_all)
+        });
+    }
     let payload = serde_json::json!({
         "text": text,
         "tags": tags,
@@ -1154,6 +1330,9 @@ pub async fn bulk_action(
     ids: Vec<String>,
     action: BulkActionKind,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::bulk_action(v, ids, action));
+    }
     let req = BulkActionRequest { ids, action };
     let payload = serde_json::to_value(&req)
         .map_err(|e| format!("Không thể tuần tự hóa thao tác hàng loạt: {e}"))?;
@@ -1167,6 +1346,17 @@ pub async fn export_data(
     passphrase: Option<String>,
     ids: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| {
+            local_vault_service::export_data(
+                v,
+                format,
+                template.unwrap_or_default(),
+                passphrase.unwrap_or_default(),
+                ids.unwrap_or_default(),
+            )
+        });
+    }
     let payload = serde_json::json!({
         "format": format,
         "template": template.unwrap_or_default(),
@@ -1177,27 +1367,45 @@ pub async fn export_data(
 }
 
 pub async fn get_health_report(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault(local_vault_service::get_health_report);
+    }
     send_authed_json(state, Method::GET, "/api/health-report", None).await
 }
 
 pub async fn get_duplicates(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault(local_vault_service::get_duplicates);
+    }
     send_authed_json(state, Method::GET, "/api/duplicates", None).await
 }
 
 pub async fn get_audit(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault(local_vault_service::get_audit);
+    }
     send_authed_json(state, Method::GET, "/api/audit", None).await
 }
 
 pub async fn list_snapshots(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault(local_vault_service::list_snapshots);
+    }
     send_authed_json(state, Method::GET, "/api/snapshots", None).await
 }
 
 pub async fn create_snapshot(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(local_vault_service::create_snapshot);
+    }
     send_authed_json(state, Method::POST, "/api/snapshots", None).await
 }
 
 pub async fn delete_snapshot(state: &VaultState, id: String) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::delete_snapshot(v, &safe_id));
+    }
     send_authed_json(
         state,
         Method::DELETE,
@@ -1211,6 +1419,9 @@ pub async fn create_share(
     state: &VaultState,
     input: ShareCreateRequest,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return Err(CLOUD_ONLY_SHARE_CREATE_ERR.to_string());
+    }
     let payload = serde_json::to_value(&input)
         .map_err(|e| format!("Không thể tuần tự hóa yêu cầu chia sẻ: {e}"))?;
     send_authed_json(state, Method::POST, "/api/shares", Some(payload)).await
@@ -1220,13 +1431,20 @@ pub async fn consume_share(state: &VaultState, token: String) -> Result<serde_js
     let safe_token = validate_path_segment(&token)?;
     let (base_url, maybe_cookie) = {
         let guard = state.lock_session();
-        (guard.active_url.clone(), guard.cookie.clone())
+        if guard.mode == VaultMode::Local {
+            (String::new(), None)
+        } else {
+            (guard.active_url.clone(), guard.cookie.clone())
+        }
     };
     let resolved_base = if !base_url.is_empty() {
         base_url
     } else {
         let cfg = configured_vault_url();
-        if cfg.is_empty() {
+        if cfg.trim().is_empty() {
+            if state.is_local_active() {
+                return Err(CLOUD_ONLY_SHARE_CONSUME_ERR.to_string());
+            }
             return Err("Chưa cấu hình URL máy chủ 2FA Vault.".to_string());
         }
         normalize_api_url(&cfg)?
@@ -1261,6 +1479,15 @@ pub async fn consume_share(state: &VaultState, token: String) -> Result<serde_js
 }
 
 pub async fn get_settings(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        let json = state.with_local_vault(|v| {
+            let overview = local_vault_service::get_settings(v)?;
+            serde_json::to_value(&overview)
+                .map_err(|e| format!("Không thể tuần tự hóa cài đặt Local Vault: {e}"))
+        })?;
+        sync_auto_lock_from_settings_json(state, &json);
+        return Ok(json);
+    }
     let json = send_authed_json(state, Method::GET, "/api/settings", None).await?;
     sync_auto_lock_from_settings_json(state, &json);
     Ok(json)
@@ -1271,6 +1498,11 @@ pub async fn update_prefs(
     prefs: SecurityPrefs,
 ) -> Result<serde_json::Value, String> {
     let requested_minutes = prefs.auto_lock_minutes;
+    if state.is_local_active() {
+        let json = state.with_local_vault_mut(|v| local_vault_service::update_prefs(v, prefs))?;
+        state.set_auto_lock_minutes(requested_minutes);
+        return Ok(json);
+    }
     let payload = serde_json::to_value(&prefs)
         .map_err(|e| format!("Không thể tuần tự hóa cài đặt bảo mật: {e}"))?;
     let json = send_authed_json(state, Method::PUT, "/api/settings/prefs", Some(payload)).await?;
@@ -1287,6 +1519,9 @@ pub async fn update_prefs(
 }
 
 pub async fn update_duress(state: &VaultState, pin: String) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::update_duress(v, pin));
+    }
     let payload = serde_json::json!({ "pin": pin });
     send_authed_json(state, Method::PUT, "/api/settings/duress", Some(payload)).await
 }
@@ -1295,12 +1530,18 @@ pub async fn update_telegram(
     state: &VaultState,
     config: TelegramConfig,
 ) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return Err(CLOUD_ONLY_TELEGRAM_ERR.to_string());
+    }
     let payload = serde_json::to_value(&config)
         .map_err(|e| format!("Không thể tuần tự hóa cấu hình Telegram: {e}"))?;
     send_authed_json(state, Method::PUT, "/api/settings/telegram", Some(payload)).await
 }
 
 pub async fn test_telegram(state: &VaultState) -> Result<serde_json::Value, String> {
+    if state.is_local_active() {
+        return Err(CLOUD_ONLY_TELEGRAM_ERR.to_string());
+    }
     send_authed_json(state, Method::POST, "/api/settings/telegram/test", None).await
 }
 
@@ -1332,12 +1573,18 @@ pub fn encode_migration(entries: Vec<MigratedOtpEntryInput>) -> Result<UriDto, S
 }
 
 pub async fn list_spaces(state: &VaultState) -> Result<Vec<Space>, String> {
+    if state.is_local_active() {
+        return state.with_local_vault(|v| Ok(local_vault_service::list_spaces(v)));
+    }
     let resp: SpacesListResponse =
         send_authed_typed(state, Method::GET, "/api/spaces", None).await?;
     Ok(resp.spaces)
 }
 
 pub async fn create_space(state: &VaultState, input: SpaceInput) -> Result<Space, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::create_space(v, input));
+    }
     if input.name.trim().is_empty() {
         return Err("Tên không gian (Space) không được để trống.".to_string());
     }
@@ -1350,6 +1597,9 @@ pub async fn create_space(state: &VaultState, input: SpaceInput) -> Result<Space
 
 pub async fn delete_space(state: &VaultState, id: String) -> Result<serde_json::Value, String> {
     let safe_id = validate_path_id(&id)?;
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::delete_space(v, &safe_id));
+    }
     send_authed_json(state, Method::DELETE, &format!("/api/spaces/{safe_id}"), None).await
 }
 
@@ -1409,6 +1659,10 @@ pub async fn export_archive(
     passphrase: String,
     include_trash: bool,
 ) -> Result<ArchiveExportDto, String> {
+    if state.is_local_active() {
+        return state
+            .with_local_vault(|v| local_vault_service::export_archive(v, passphrase, include_trash));
+    }
     if passphrase.chars().count() < 6 {
         return Err("Mật khẩu file backup tối thiểu 6 ký tự.".to_string());
     }
@@ -1474,6 +1728,9 @@ pub async fn import_accounts(
     state: &VaultState,
     accounts: Vec<AccountUpsertRequest>,
 ) -> Result<ImportResultDto, String> {
+    if state.is_local_active() {
+        return state.with_local_vault_mut(|v| local_vault_service::import_accounts(v, accounts));
+    }
     // Fail fast if session is missing before iterating.
     let _ = state.active_credentials()?;
 

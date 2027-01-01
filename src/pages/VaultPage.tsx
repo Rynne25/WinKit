@@ -16,7 +16,9 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  CheckSquare,
   ChevronRight,
+  Cloud,
   Command,
   Copy,
   CopyCheck,
@@ -25,6 +27,7 @@ import {
   Eye,
   EyeOff,
   FolderPlus,
+  HardDrive,
   HeartPulse,
   History,
   KeyRound,
@@ -46,7 +49,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   SkipForward,
-  Star,
   Table2,
   Tag,
   Trash2,
@@ -85,6 +87,7 @@ import {
   DEFAULT_SECURITY_PREFS,
   type VaultAccount,
   type VaultAccountUpsert,
+  type VaultMode,
   type VaultSecurityPrefs,
   type VaultSessionStatus,
   type VaultSpace,
@@ -184,6 +187,16 @@ function buildTooltipTitle(acc: VaultAccount): string {
   return `${acc.email}\n${compactNote}`;
 }
 
+function formatHostLabel(rawUrl?: string): string {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) return "Worker";
+  try {
+    return new URL(trimmed).host || trimmed;
+  } catch {
+    return trimmed.replace(/^https?:\/\//i, "").split("/")[0] || trimmed;
+  }
+}
+
 export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
   const reduceMotion = useReducedMotion();
 
@@ -250,6 +263,7 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
   const [copiedTotpId, setCopiedTotpId] = useState<string | null>(null);
   const [copiedPassId, setCopiedPassId] = useState<string | null>(null);
   const [overflowMenu, setOverflowMenu] = useState<OverflowMenuState | null>(null);
+  const [headerMenu, setHeaderMenu] = useState<{ top: number; left: number } | null>(null);
 
   // Selection & bulk actions
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -478,10 +492,13 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
     };
   }, [session?.authenticated, accounts]);
 
-  // Close overflow menu on Escape, scroll, or resize
+  // Close overflow / header menus on Escape, scroll, or resize
   useEffect(() => {
-    if (!overflowMenu) return;
-    const close = () => setOverflowMenu(null);
+    if (!overflowMenu && !headerMenu) return;
+    const close = () => {
+      setOverflowMenu(null);
+      setHeaderMenu(null);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
@@ -493,14 +510,19 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
     };
-  }, [overflowMenu]);
+  }, [overflowMenu, headerMenu]);
 
   // Auth handlers
-  const handleLogin = async (apiUrl: string, pin: string, remember: boolean) => {
+  const handleLogin = async (
+    apiUrl: string,
+    pin: string,
+    remember: boolean,
+    mode?: VaultMode
+  ) => {
     setAuthSubmitting(true);
     setAuthError(null);
     try {
-      const next = await vaultClient.login(apiUrl, pin, remember);
+      const next = await vaultClient.login(apiUrl, pin, remember, mode);
       setSession(next);
       lastActivityRef.current = Date.now();
       setActiveTab("vault");
@@ -520,7 +542,12 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
         setQueueIds([]);
         setCommandOpen(false);
         setOverflowMenu(null);
-        showToast(forgetRemembered ? "Đã đăng xuất và xóa cookie phiên." : "Đã khóa Vault.");
+        setHeaderMenu(null);
+        showToast(
+          forgetRemembered
+            ? "Đã đăng xuất và xóa phiên ghi nhớ."
+            : "Đã khóa Vault."
+        );
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Không thể khóa Vault.");
       }
@@ -767,6 +794,30 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
     [overflowMenu]
   );
 
+  const openHeaderMenu = useCallback(
+    (e: ReactMouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      if (headerMenu) {
+        setHeaderMenu(null);
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const menuW = 248;
+      const estimatedH = 260;
+      const pad = 10;
+      const left = Math.max(
+        pad,
+        Math.min(window.innerWidth - menuW - pad, rect.right - menuW)
+      );
+      const top =
+        rect.bottom + 6 + estimatedH > window.innerHeight - pad
+          ? Math.max(pad, rect.top - estimatedH - 6)
+          : rect.bottom + 6;
+      setHeaderMenu({ top, left });
+    },
+    [headerMenu]
+  );
+
   // Derived data
   const spaceAccountCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -968,6 +1019,9 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
     return accounts.find((a) => a.id === overflowMenu.accountId) ?? null;
   }, [overflowMenu, accounts]);
 
+  const sessionMode: VaultMode = session?.mode ?? (session?.activeUrl || session?.configuredUrl ? "remote" : "local");
+  const hasLocalVaultFlag = Boolean(session?.hasLocalVault);
+
   // Loading state
   if (initializing) {
     return (
@@ -985,6 +1039,8 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
         <VaultLoginCard
           defaultApiUrl={session?.configuredUrl || defaultApiUrl}
           hasCookie={Boolean(session?.hasCookie)}
+          hasLocalVault={hasLocalVaultFlag}
+          defaultMode={sessionMode}
           submitting={authSubmitting}
           error={authError}
           onSubmit={handleLogin}
@@ -1009,6 +1065,7 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
   const renderTotpHeroTray = (acc: VaultAccount, compact = false) => {
     const t = totps[acc.id];
     const hasSecret = Boolean(acc.cleanSecret || acc.secret);
+    const digitsCount = acc.otp.digits || 6;
     const period = Math.max(1, t?.period || acc.otp.period || 30);
     const rem = t?.remainingSeconds ?? 0;
     const ratio = Math.max(0, Math.min(1, rem / period));
@@ -1035,65 +1092,78 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
         aria-label={hasSecret ? `Chép mã 2FA cho ${acc.email}` : "Chưa có 2FA"}
         className={`vault-totp-tray ${compact ? "!py-2 !px-2.5" : ""} ${
           isCopied ? "vault-totp-tray--copied" : ""
-        } ${!hasSecret ? "!cursor-default opacity-75" : ""}`}
+        } ${!hasSecret ? "!cursor-default opacity-70" : ""}`}
       >
-        <div className="min-w-0 flex items-center gap-2">
+        <div className="min-w-0 flex items-center gap-2.5">
+          <span
+            className={`vault-totp-digits ${compact ? "text-[18px]" : "text-[22px]"} ${
+              isCrit ? "vault-totp-digits--crit" : isWarn ? "vault-totp-digits--warn" : ""
+            } ${isBlurred && hasSecret && !isCopied ? "vault-blur-secret" : ""}`}
+          >
+            {hasSecret ? (t ? t.formatted : "••• •••") : "— — —"}
+          </span>
           {isCopied ? (
-            <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <Check className="h-4 w-4 shrink-0" strokeWidth={2.4} />
+            <span className="vault-totp-copied-pill">
+              <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
               <span>Đã chép</span>
             </span>
-          ) : (
-            <span
-              className={`vault-totp-digits ${compact ? "text-[19px]" : "text-[23px]"} ${
-                isCrit ? "vault-totp-digits--crit" : isWarn ? "vault-totp-digits--warn" : ""
-              } ${isBlurred && hasSecret ? "vault-blur-secret" : ""}`}
-            >
-              {hasSecret ? (t ? t.formatted : "••• •••") : "— — —"}
-            </span>
-          )}
+          ) : null}
         </div>
 
-        {hasSecret && t ? (
-          <div className="relative h-9 w-9 shrink-0 flex items-center justify-center" aria-hidden="true">
-            <svg className="vault-otp-ring h-9 w-9" viewBox="0 0 36 36">
-              <circle
-                className="vault-otp-ring-track"
-                cx="18"
-                cy="18"
-                r={RING_RADIUS}
-                strokeWidth="2.6"
-              />
-              <circle
-                className="vault-otp-ring-progress"
-                cx="18"
-                cy="18"
-                r={RING_RADIUS}
-                strokeWidth="2.6"
-                stroke={
-                  isCrit
-                    ? "var(--status-error-dot)"
-                    : isWarn
-                    ? "var(--status-warning-dot)"
-                    : "var(--status-success-dot)"
-                }
-                strokeDasharray={RING_CIRC.toFixed(2)}
-                strokeDashoffset={dashOffset.toFixed(2)}
-              />
-            </svg>
-            <span
-              className={`absolute inset-0 flex items-center justify-center text-[10.5px] font-mono font-semibold tabular-nums leading-none ${
-                isCrit
-                  ? "text-rose-600 dark:text-rose-400"
-                  : isWarn
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              {rem}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {hasSecret && !compact && !isCopied ? (
+            <span className="vault-totp-meta">
+              <span>{digitsCount} số</span>
+              <span aria-hidden="true">·</span>
+              <span>{period}s</span>
             </span>
-          </div>
-        ) : null}
+          ) : null}
+
+          {hasSecret && t ? (
+            <div className="relative h-9 w-9 shrink-0 flex items-center justify-center" aria-hidden="true">
+              <svg className="vault-otp-ring h-9 w-9" viewBox="0 0 36 36">
+                <circle
+                  className="vault-otp-ring-track"
+                  cx="18"
+                  cy="18"
+                  r={RING_RADIUS}
+                  strokeWidth="2.6"
+                />
+                <circle
+                  className="vault-otp-ring-progress"
+                  cx="18"
+                  cy="18"
+                  r={RING_RADIUS}
+                  strokeWidth="2.6"
+                  stroke={
+                    isCrit
+                      ? "var(--status-error-dot)"
+                      : isWarn
+                      ? "var(--status-warning-dot)"
+                      : "var(--status-success-dot)"
+                  }
+                  strokeDasharray={RING_CIRC.toFixed(2)}
+                  strokeDashoffset={dashOffset.toFixed(2)}
+                />
+              </svg>
+              <span
+                className={`absolute inset-0 flex items-center justify-center text-[10.5px] font-mono font-semibold tabular-nums leading-none ${
+                  isCrit
+                    ? "text-[var(--status-error-fg)]"
+                    : isWarn
+                    ? "text-[var(--status-warning-fg)]"
+                    : "text-[var(--text-secondary)]"
+                }`}
+              >
+                {rem}
+              </span>
+            </div>
+          ) : !hasSecret ? (
+            <span className="text-[11px] font-medium text-[var(--text-tertiary)]">
+              Chưa có 2FA
+            </span>
+          ) : null}
+        </div>
       </div>
     );
   };
@@ -1127,7 +1197,7 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
           </span>
         ) : (
           <span
-            className={`font-mono text-[14.5px] font-semibold tracking-[0.06em] tabular-nums ${
+            className={`font-mono text-[14.5px] font-semibold tracking-[0.06em] tabular-nums whitespace-nowrap ${
               isCrit
                 ? "text-rose-600 dark:text-rose-400"
                 : isWarn
@@ -1175,8 +1245,10 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
   };
 
   const renderPasswordRow = (acc: VaultAccount, compact = false) => {
-    const revealed = isRevealed(acc.id);
     const hasPass = Boolean(acc.password);
+    if (!hasPass) return null;
+
+    const revealed = isRevealed(acc.id);
     const isCopied = copiedPassId === acc.id;
     const isBlurred = privacyBlur && !revealed;
 
@@ -1189,43 +1261,38 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
         <KeyRound className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
         <button
           type="button"
-          onClick={() => hasPass && handleCopyPassword(acc)}
-          disabled={!hasPass}
-          title={hasPass ? "Nhấn để chép mật khẩu" : "Chưa có mật khẩu"}
-          className={`flex-1 min-w-0 text-left truncate font-mono text-[12px] ${
-            hasPass
-              ? "text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-              : "text-[var(--text-tertiary)] cursor-default"
-          } ${isBlurred && hasPass ? "vault-blur-secret" : ""}`}
+          onClick={() => handleCopyPassword(acc)}
+          title="Nhấn để chép mật khẩu"
+          className={`flex-1 min-w-0 text-left truncate font-mono text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${
+            isBlurred ? "vault-blur-secret" : ""
+          }`}
         >
-          {hasPass ? (revealed ? acc.password : "••••••••••") : "Chưa có mật khẩu"}
+          {revealed ? acc.password : "••••••••••"}
         </button>
-        {hasPass ? (
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => toggleReveal(acc.id)}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-              title={revealed ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              aria-label={revealed ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-            >
-              {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCopyPassword(acc)}
-              className={`inline-flex h-6 w-6 items-center justify-center rounded-[6px] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer ${
-                isCopied
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-              }`}
-              title="Chép mật khẩu"
-              aria-label="Chép mật khẩu"
-            >
-              {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-        ) : null}
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => toggleReveal(acc.id)}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            title={revealed ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            aria-label={revealed ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+          >
+            {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCopyPassword(acc)}
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-[6px] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer ${
+              isCopied
+                ? "text-[var(--status-success-fg)]"
+                : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+            }`}
+            title="Chép mật khẩu"
+            aria-label="Chép mật khẩu"
+          >
+            {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+        </div>
       </div>
     );
   };
@@ -1322,42 +1389,59 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
           },
         };
 
+  const isLocalMode = sessionMode === "local";
+
   return (
     <div className="space-y-4 pb-24">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap xl:flex-nowrap">
-        <div className="min-w-0 space-y-1">
+      {/* Obsidian Vault Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-[260px] space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-[22px] font-semibold tracking-tight leading-none">
+            <h1 className="text-[22px] font-semibold tracking-tight leading-none text-[var(--text-primary)]">
               2FA Vault
             </h1>
-            {session.isDecoy ? (
-              <StatusBadge tone="warning" label="Chế độ giả" />
-            ) : (
-              <StatusBadge tone="success" label="Đã mở khóa" />
-            )}
-            {session.remembered || session.hasCookie ? (
-              <StatusBadge tone="neutral" label="Cookie đã lưu" />
-            ) : null}
+            <span
+              className="inline-flex items-center gap-1.5 h-6 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 text-[11.5px] font-medium text-[var(--text-secondary)] max-w-[220px]"
+              title={
+                isLocalMode
+                  ? "Kho lưu trữ ngoại tuyến cục bộ (Local Vault)"
+                  : `Cloud Worker: ${session.activeUrl || session.configuredUrl}`
+              }
+            >
+              {isLocalMode ? (
+                <>
+                  <HardDrive className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                  <span className="truncate">Cục bộ</span>
+                </>
+              ) : (
+                <>
+                  <Cloud className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                  <span className="truncate">
+                    Cloud · {formatHostLabel(session.activeUrl || session.configuredUrl)}
+                  </span>
+                </>
+              )}
+            </span>
+            {session.isDecoy ? <StatusBadge tone="warning" label="Decoy" /> : null}
             {isPreviewMode() && !isTauriRuntime() ? (
-              <StatusBadge tone="warning" label="Dữ liệu mẫu (Preview)" />
+              <StatusBadge tone="neutral" label="Preview" />
             ) : null}
+            <span className="text-[12px] font-medium tabular-nums text-[var(--text-tertiary)] whitespace-nowrap">
+              {accounts.length} tài khoản
+            </span>
           </div>
-          <p className="text-[12.5px] text-[var(--text-secondary)] truncate">
-            {accounts.length} tài khoản
-            {session.activeUrl ? ` · ${session.activeUrl}` : ""}
-          </p>
         </div>
 
-        {/* Single-line action row */}
-        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
+        {/* Clean Consolidated Controls + Portal Overflow */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
             className="btn-secondary !h-8 !px-2.5 text-[12px] whitespace-nowrap"
             title="Mở bảng lệnh (Ctrl+K)"
+            aria-label="Mở bảng lệnh (Ctrl+K)"
           >
-            <Command className="h-3.5 w-3.5" />
+            <Command className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Ctrl+K</span>
           </button>
           <button
@@ -1367,11 +1451,12 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
               privacyBlur ? "!border-[var(--accent-bg)] !text-[var(--text-primary)]" : ""
             }`}
             title="Làm mờ mật khẩu, secret và mã 2FA"
+            aria-label={privacyBlur ? "Tắt làm mờ" : "Làm mờ"}
           >
             {privacyBlur ? (
-              <EyeOff className="h-3.5 w-3.5" />
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <Eye className="h-3.5 w-3.5" />
+              <Eye className="h-3.5 w-3.5 shrink-0" />
             )}
             <span className="hidden md:inline">{privacyBlur ? "Đang ẩn" : "Làm mờ"}</span>
           </button>
@@ -1384,57 +1469,45 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
             className="btn-secondary !h-8 !px-2.5 text-[12px] whitespace-nowrap"
             title="Sao lưu / Nhập dữ liệu"
           >
-            <Archive className="h-3.5 w-3.5" />
+            <Archive className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden lg:inline">Sao lưu / Nhập</span>
             <span className="hidden sm:inline lg:hidden">Sao lưu</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setConsumeShareOpen(true)}
-            className="btn-secondary !h-8 !w-8 !p-0 shrink-0"
-            title="Mở liên kết chia sẻ 1 lần"
-            aria-label="Mở liên kết chia sẻ 1 lần"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void refreshVaultData()}
-            disabled={loadingData}
-            className="btn-secondary !h-8 !w-8 !p-0 shrink-0"
-            title="Làm mới dữ liệu"
-            aria-label="Làm mới dữ liệu"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingAccount(null);
-              setAccountModalOpen(true);
-            }}
-            className="btn-primary !h-8 !px-3 text-[12px] whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Thêm</span>
-          </button>
+          {!session.isDecoy ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingAccount(null);
+                setAccountModalOpen(true);
+              }}
+              className="btn-primary !h-8 !px-3 text-[12px] whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">Thêm tài khoản</span>
+              <span className="md:hidden">Thêm</span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => void handleLock(false)}
-            className="btn-secondary !h-8 !w-8 !p-0 shrink-0"
-            title="Khóa Vault (giữ cookie phiên nếu đã nhớ)"
-            aria-label="Khóa vault"
+            className="btn-secondary !h-8 !px-2.5 text-[12px] whitespace-nowrap shrink-0"
+            title="Khóa Vault"
+            aria-label="Khóa Vault"
           >
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">Khóa</span>
           </button>
           <button
             type="button"
-            onClick={() => void handleLock(true)}
-            className="btn-ghost !h-8 !w-8 !p-0 shrink-0 text-[var(--text-secondary)] hover:text-[var(--status-error-fg)]"
-            title="Đăng xuất & xóa cookie phiên"
-            aria-label="Đăng xuất"
+            onClick={openHeaderMenu}
+            className={`btn-secondary !h-8 !w-8 !p-0 shrink-0 ${
+              headerMenu ? "!bg-[var(--surface-subtle-hover)] !text-[var(--text-primary)]" : ""
+            }`}
+            title="Thêm thao tác Vault"
+            aria-label="Thêm thao tác Vault"
+            aria-expanded={Boolean(headerMenu)}
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <MoreHorizontal className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -1520,15 +1593,6 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
           <span className="flex-1 min-w-0">{dataError}</span>
           <button
             type="button"
-            onClick={() => setConsumeShareOpen(true)}
-            className="btn-secondary !h-8 !w-8 !p-0 shrink-0"
-            title="Mở liên kết chia sẻ 1 lần"
-            aria-label="Mở liên kết chia sẻ 1 lần"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
             onClick={() => void refreshVaultData()}
             className="btn-secondary !h-7 !px-2.5 text-[12px]"
           >
@@ -1543,8 +1607,8 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
           {/* Unified Deck Toolbar */}
           <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 space-y-3 shadow-[inset_0_1px_0_var(--border-specular)]">
             {/* Row 1: Search + Select All + Queue Copy + View Switcher */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[210px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[180px] basis-[220px]">
                 <Search className="pointer-events-none h-4 w-4 text-[var(--text-tertiary)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   ref={searchInputRef}
@@ -1566,81 +1630,83 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                 ) : null}
               </div>
 
-              {filteredAccounts.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 ml-auto shrink-0 max-w-full">
+                {filteredAccounts.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllFiltered}
+                    className={`btn-secondary !h-9 !px-2.5 text-[12px] whitespace-nowrap ${
+                      allFilteredSelected ? "!border-[var(--accent-bg)]" : ""
+                    }`}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    <span>{allFilteredSelected ? "Bỏ chọn" : "Chọn"}</span>
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
-                  onClick={toggleSelectAllFiltered}
-                  className={`btn-secondary !h-9 !px-3 text-[12px] whitespace-nowrap ${
-                    allFilteredSelected ? "!border-[var(--accent-bg)]" : ""
-                  }`}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>{allFilteredSelected ? "Bỏ chọn" : "Chọn tất cả"}</span>
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={() =>
-                  startQueueCopy(
+                  onClick={() =>
+                    startQueueCopy(
+                      selectedIds.length > 0
+                        ? selectedIds
+                        : filteredAccounts.map((a) => a.id)
+                    )
+                  }
+                  disabled={filteredAccounts.length === 0 && selectedIds.length === 0}
+                  className="btn-secondary !h-9 !px-2.5 text-[12px] whitespace-nowrap"
+                  title={
                     selectedIds.length > 0
-                      ? selectedIds
-                      : filteredAccounts.map((a) => a.id)
-                  )
-                }
-                disabled={filteredAccounts.length === 0 && selectedIds.length === 0}
-                className="btn-secondary !h-9 !px-3 text-[12px] whitespace-nowrap"
-                title={
-                  selectedIds.length > 0
-                    ? `Chép lần lượt ${selectedIds.length} tài khoản đã chọn`
-                    : "Chép lần lượt các tài khoản đang hiển thị"
-                }
-              >
-                <Copy className="h-3.5 w-3.5" />
-                <span>
-                  Queue Copy{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
-                </span>
-              </button>
+                      ? `Chép lần lượt ${selectedIds.length} tài khoản đã chọn`
+                      : "Chép lần lượt các tài khoản đang hiển thị"
+                  }
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>
+                    Queue Copy{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+                  </span>
+                </button>
 
-              {/* Animated 3-mode view switcher */}
-              <div
-                role="group"
-                aria-label="Chế độ hiển thị"
-                className="inline-flex items-center gap-0.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-0.5 ml-auto shrink-0"
-              >
-                {VIEW_MODES.map((vm) => {
-                  const Icon = vm.icon;
-                  const active = viewMode === vm.id;
-                  return (
-                    <button
-                      key={vm.id}
-                      type="button"
-                      onClick={() => setViewMode(vm.id)}
-                      className={`relative h-8 px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? "text-[var(--text-primary)]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
-                      title={vm.label}
-                    >
-                      {active ? (
-                        <motion.span
-                          layoutId="vault-view-pill"
-                          transition={
-                            reduceMotion
-                              ? { duration: 0 }
-                              : { type: "spring", stiffness: 480, damping: 36 }
-                          }
-                          className="absolute inset-0 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shadow-sm"
-                        />
-                      ) : null}
-                      <span className="relative z-10 inline-flex items-center gap-1.5">
-                        <Icon className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">{vm.label}</span>
-                      </span>
-                    </button>
-                  );
-                })}
+                {/* Animated 3-mode view switcher */}
+                <div
+                  role="group"
+                  aria-label="Chế độ hiển thị"
+                  className="inline-flex items-center gap-0.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-0.5 shrink-0"
+                >
+                  {VIEW_MODES.map((vm) => {
+                    const Icon = vm.icon;
+                    const active = viewMode === vm.id;
+                    return (
+                      <button
+                        key={vm.id}
+                        type="button"
+                        onClick={() => setViewMode(vm.id)}
+                        className={`relative h-8 px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? "text-[var(--text-primary)]"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                        title={vm.label}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="vault-view-pill"
+                            transition={
+                              reduceMotion
+                                ? { duration: 0 }
+                                : { type: "spring", stiffness: 480, damping: 36 }
+                            }
+                            className="absolute inset-0 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shadow-sm"
+                          />
+                        ) : null}
+                        <span className="relative z-10 inline-flex items-center gap-1.5">
+                          <Icon className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">{vm.label}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -1778,13 +1844,12 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
               {QUICK_FILTERS.map((f) => {
                 const count = quickCounts[f.key];
                 const active = quickFilter === f.key;
-                const isDanger = f.key === "die" && count > 0;
+                const isDanger = f.key === "die";
                 const isWarn =
-                  (f.key === "dup" ||
-                    f.key === "nopass" ||
-                    f.key === "nobackup" ||
-                    f.key === "check") &&
-                  count > 0;
+                  f.key === "dup" ||
+                  f.key === "nopass" ||
+                  f.key === "nobackup" ||
+                  f.key === "check";
 
                 return (
                   <button
@@ -1793,12 +1858,12 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                     onClick={() => setQuickFilter(f.key)}
                     className={`inline-flex items-center gap-1.5 h-6.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? "bg-[var(--accent-soft)] text-[var(--text-primary)] border-[var(--border-strong)] shadow-sm"
-                        : isDanger
-                        ? "bg-[var(--status-error-bg)] text-[var(--status-error-fg)] border-[var(--status-error-border)] hover:brightness-110"
-                        : isWarn
-                        ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)] hover:brightness-110"
-                        : "bg-transparent text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]"
+                        ? isDanger
+                          ? "bg-[var(--status-error-bg)] text-[var(--status-error-fg)] border-[var(--status-error-border)] shadow-sm"
+                          : isWarn
+                          ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)] shadow-sm"
+                          : "bg-[var(--accent-soft)] text-[var(--text-primary)] border-[var(--border-strong)] shadow-sm"
+                        : "bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)]"
                     }`}
                   >
                     <span>{f.label}</span>
@@ -1900,6 +1965,7 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                 const svcMeta = getServiceMeta(acc.serviceType);
                 const statusMeta = STATUS_BADGE_UI[acc.status];
                 const menuOpen = overflowMenu?.accountId === acc.id;
+                const hasSecret = Boolean(acc.cleanSecret || acc.secret);
 
                 return (
                   <motion.div
@@ -1911,38 +1977,37 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                         "--svc-border": svcMeta.border,
                       } as CSSProperties
                     }
-                    className={`vault-card ${acc.pinned ? "vault-card--pinned" : ""} ${
-                      selected ? "vault-card--selected" : ""
-                    }`}
+                    className={`vault-card p-4 flex flex-col gap-3 ${
+                      acc.pinned ? "vault-card--pinned" : ""
+                    } ${selected ? "vault-card--selected" : ""}`}
                   >
                     {/* Card Header */}
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-start gap-2.5 min-w-0">
                       <input
                         type="checkbox"
                         checked={selected}
                         onChange={() => toggleSelect(acc.id)}
-                        className="h-3.5 w-3.5 shrink-0 rounded accent-[var(--accent-bg)] cursor-pointer"
+                        className="mt-2 h-3.5 w-3.5 shrink-0 rounded accent-[var(--accent-bg)] cursor-pointer"
                         aria-label={`Chọn ${acc.email}`}
                       />
                       <VaultServiceBadge service={acc.serviceType} size="md" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
+                          {acc.pinned ? (
+                            <span className="vault-pin-badge" title="Đã ghim lên đầu" aria-label="Đã ghim">
+                              <Pin className="h-2.5 w-2.5" />
+                            </span>
+                          ) : null}
                           <button
                             type="button"
                             onClick={() => void copyWithAutoClear(acc.email, "email", false)}
                             title={buildTooltipTitle(acc)}
-                            className="font-semibold text-[13.5px] leading-tight text-[var(--text-primary)] truncate hover:underline text-left"
+                            className="font-semibold text-[13.5px] leading-snug text-[var(--text-primary)] truncate hover:underline text-left"
                           >
                             {acc.email}
                           </button>
-                          {acc.pinned ? (
-                            <Star
-                              className="h-3.5 w-3.5 shrink-0 text-amber-400 fill-amber-400"
-                              aria-label="Đã ghim"
-                            />
-                          ) : null}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-[11.5px] text-[var(--text-tertiary)]">
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11.5px] text-[var(--text-tertiary)] min-w-0">
                           <span
                             className="h-1.5 w-1.5 rounded-full shrink-0"
                             style={{ backgroundColor: statusMeta.dot }}
@@ -1950,8 +2015,8 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                           />
                           <span className="truncate">{svcMeta.label}</span>
                           {acc.spaceId && spaceMap[acc.spaceId] ? (
-                            <span className="inline-flex items-center gap-1 truncate">
-                              <span>·</span>
+                            <span className="inline-flex items-center gap-1 truncate min-w-0">
+                              <span aria-hidden="true">·</span>
                               <span
                                 className="h-1.5 w-1.5 rounded-full shrink-0"
                                 style={{ backgroundColor: spaceMap[acc.spaceId].color }}
@@ -1962,29 +2027,124 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => openOverflowMenu(e, acc.id)}
-                        aria-label={`Mở menu thao tác cho ${acc.email}`}
-                        aria-expanded={menuOpen}
-                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer ${
-                          menuOpen
-                            ? "bg-[var(--surface-subtle-hover)] text-[var(--text-primary)]"
-                            : "text-[var(--text-tertiary)]"
-                        }`}
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {hasSecret ? (
+                          <button
+                            type="button"
+                            onClick={() => setQrAccount(acc)}
+                            title="Xem mã QR 2FA"
+                            aria-label={`Xem mã QR 2FA cho ${acc.email}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                          </button>
+                        ) : null}
+                        {!session.isDecoy ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAccount(acc);
+                              setAccountModalOpen(true);
+                            }}
+                            title="Chỉnh sửa tài khoản"
+                            aria-label={`Chỉnh sửa ${acc.email}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={(e) => openOverflowMenu(e, acc.id)}
+                          aria-label={`Mở menu thao tác cho ${acc.email}`}
+                          aria-expanded={menuOpen}
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-[7px] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer ${
+                            menuOpen
+                              ? "bg-[var(--surface-subtle-hover)] text-[var(--text-primary)]"
+                              : "text-[var(--text-tertiary)]"
+                          }`}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {/* TOTP Hero Tray */}
                     {renderTotpHeroTray(acc)}
 
-                    {/* Inline Password Row */}
+                    {/* Inline Password Row (collapsed cleanly when empty) */}
                     {renderPasswordRow(acc)}
 
-                    {/* Clean Footer */}
-                    {renderCardFooter(acc)}
+                    {/* Clean Footer + Single-click Quick Actions */}
+                    <div className="mt-auto pt-1 flex flex-wrap items-center justify-between gap-2">
+                      {renderCardFooter(acc)}
+                      {!session.isDecoy ? (
+                        <div className="inline-flex items-center gap-0.5 ml-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePin(acc)}
+                            title={acc.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
+                            aria-label={acc.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
+                            className={`inline-flex h-6.5 w-6.5 items-center justify-center rounded-[6px] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer ${
+                              acc.pinned
+                                ? "text-[var(--status-warning-fg)]"
+                                : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {acc.pinned ? (
+                              <PinOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Pin className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleMarkChecked(acc)}
+                            title="Đánh dấu đã kiểm tra"
+                            aria-label="Đánh dấu đã kiểm tra"
+                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-[6px] text-[var(--text-tertiary)] hover:bg-[var(--status-success-bg)] hover:text-[var(--status-success-fg)] transition-colors cursor-pointer"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setVersionsAccount(acc)}
+                            title="Lịch sử phiên bản"
+                            aria-label="Lịch sử phiên bản"
+                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-[6px] text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                          >
+                            <History className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isLocalMode}
+                            onClick={() => !isLocalMode && setShareAccount(acc)}
+                            title={
+                              isLocalMode
+                                ? "Chia sẻ 1 lần chỉ khả dụng ở chế độ Cloud Worker"
+                                : "Chia sẻ 1 lần"
+                            }
+                            aria-label="Chia sẻ 1 lần"
+                            className={`inline-flex h-6.5 w-6.5 items-center justify-center rounded-[6px] transition-colors ${
+                              isLocalMode
+                                ? "text-[var(--text-tertiary)] opacity-40 cursor-not-allowed"
+                                : "text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                            }`}
+                          >
+                            <Share2 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSoftDelete(acc)}
+                            title="Chuyển vào thùng rác"
+                            aria-label="Chuyển vào thùng rác"
+                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-[6px] text-[var(--text-tertiary)] hover:bg-[var(--status-error-bg)] hover:text-[var(--status-error-fg)] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                   </motion.div>
                 );
               })}
@@ -2023,6 +2183,11 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                       <VaultServiceBadge service={acc.serviceType} size="md" />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 min-w-0">
+                          {acc.pinned ? (
+                            <span className="vault-pin-badge" title="Đã ghim" aria-label="Đã ghim">
+                              <Pin className="h-2.5 w-2.5" />
+                            </span>
+                          ) : null}
                           <button
                             type="button"
                             onClick={() => void copyWithAutoClear(acc.email, "email", false)}
@@ -2031,12 +2196,6 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                           >
                             {acc.email}
                           </button>
-                          {acc.pinned ? (
-                            <Star
-                              className="h-3.5 w-3.5 shrink-0 text-amber-400 fill-amber-400"
-                              aria-label="Đã ghim"
-                            />
-                          ) : null}
                           <span
                             className="h-1.5 w-1.5 rounded-full shrink-0"
                             style={{ backgroundColor: statusMeta.dot }}
@@ -2047,14 +2206,16 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                       </div>
                     </div>
 
-                    {/* Middle: password row */}
-                    <div className="w-full lg:w-[210px] shrink-0">
-                      {renderPasswordRow(acc, true)}
-                    </div>
+                    {/* Middle: password row (omitted cleanly when empty) */}
+                    {acc.password ? (
+                      <div className="w-full lg:w-[210px] shrink-0">
+                        {renderPasswordRow(acc, true)}
+                      </div>
+                    ) : null}
 
                     {/* Right: TOTP hero + overflow menu */}
                     <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
-                      <div className="w-[186px] shrink-0">{renderTotpHeroTray(acc, true)}</div>
+                      <div className="w-[210px] shrink-0">{renderTotpHeroTray(acc, true)}</div>
                       <button
                         type="button"
                         onClick={(e) => openOverflowMenu(e, acc.id)}
@@ -2162,7 +2323,9 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                         <td>
                           <div className="flex items-center gap-1.5 min-w-0 max-w-[260px]">
                             {acc.pinned ? (
-                              <Star className="h-3.5 w-3.5 shrink-0 text-amber-400 fill-amber-400" />
+                              <span className="vault-pin-badge" title="Đã ghim" aria-label="Đã ghim">
+                                <Pin className="h-2.5 w-2.5" />
+                              </span>
                             ) : null}
                             <button
                               type="button"
@@ -2230,7 +2393,7 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                                   onClick={() => handleCopyPassword(acc)}
                                   className={`inline-flex h-6 w-6 items-center justify-center rounded-[6px] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer ${
                                     copiedPassId === acc.id
-                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      ? "text-[var(--status-success-fg)]"
                                       : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
                                   }`}
                                   aria-label="Chép mật khẩu"
@@ -2283,9 +2446,18 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                               <>
                                 <button
                                   type="button"
-                                  onClick={() => setShareAccount(acc)}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                                  title="Chia sẻ 1 lần"
+                                  disabled={isLocalMode}
+                                  onClick={() => !isLocalMode && setShareAccount(acc)}
+                                  className={`inline-flex h-7 w-7 items-center justify-center rounded-[7px] transition-colors ${
+                                    isLocalMode
+                                      ? "text-[var(--text-tertiary)] opacity-40 cursor-not-allowed"
+                                      : "text-[var(--text-tertiary)] hover:bg-[var(--surface-subtle-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                                  }`}
+                                  title={
+                                    isLocalMode
+                                      ? "Chia sẻ 1 lần chỉ khả dụng ở chế độ Cloud Worker"
+                                      : "Chia sẻ 1 lần"
+                                  }
                                   aria-label="Chia sẻ 1 lần"
                                 >
                                   <Share2 className="h-3.5 w-3.5" />
@@ -2378,6 +2550,7 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
       ) : (
         <VaultSettingsTab
           session={session}
+          mode={sessionMode}
           spaces={spaces}
           spaceAccountCounts={spaceAccountCounts.map}
           onOpenChangePin={() => setChangePinOpen(true)}
@@ -2403,6 +2576,121 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
           onToast={showToast}
         />
       )}
+
+      {/* Header Overflow ⋯ Menu via createPortal */}
+      {typeof document !== "undefined"
+        ? createPortal(
+            <AnimatePresence>
+              {headerMenu ? (
+                <>
+                  <div
+                    className="fixed inset-0 z-[55]"
+                    onClick={() => setHeaderMenu(null)}
+                    aria-hidden="true"
+                  />
+                  <motion.div
+                    role="menu"
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
+                    animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
+                    transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
+                    style={{ top: headerMenu.top, left: headerMenu.left }}
+                    className="fixed z-[56] w-[248px] glass-modal p-1.5 flex flex-col gap-0.5 shadow-2xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={loadingData}
+                      className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer"
+                      onClick={() => {
+                        setHeaderMenu(null);
+                        void refreshVaultData();
+                      }}
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] ${
+                          loadingData ? "animate-spin" : ""
+                        }`}
+                      />
+                      <span>Làm mới dữ liệu</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isLocalMode}
+                      title={
+                        isLocalMode
+                          ? "Liên kết chia sẻ 1 lần chỉ khả dụng ở chế độ Cloud Worker"
+                          : undefined
+                      }
+                      className={`flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium transition-colors ${
+                        isLocalMode
+                          ? "text-[var(--text-tertiary)] opacity-50 cursor-not-allowed"
+                          : "text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)] cursor-pointer"
+                      }`}
+                      onClick={() => {
+                        if (isLocalMode) return;
+                        setHeaderMenu(null);
+                        setConsumeShareOpen(true);
+                      }}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+                      <span>Nhận liên kết chia sẻ 1 lần</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={filteredAccounts.length === 0}
+                      className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => {
+                        setHeaderMenu(null);
+                        toggleSelectAllFiltered();
+                      }}
+                    >
+                      <CheckSquare className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+                      <span>
+                        {allFilteredSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={filteredAccounts.length === 0 && selectedIds.length === 0}
+                      className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => {
+                        setHeaderMenu(null);
+                        startQueueCopy(
+                          selectedIds.length > 0
+                            ? selectedIds
+                            : filteredAccounts.map((a) => a.id)
+                        );
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+                      <span>
+                        Queue Copy{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+                      </span>
+                    </button>
+                    <div className="my-1 h-px bg-[var(--border-subtle)]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)] transition-colors cursor-pointer"
+                      onClick={() => {
+                        setHeaderMenu(null);
+                        void handleLock(true);
+                      }}
+                    >
+                      <LogOut className="h-3.5 w-3.5 shrink-0" />
+                      <span>Đổi chế độ / Đăng xuất</span>
+                    </button>
+                  </motion.div>
+                </>
+              ) : null}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
 
       {/* Overflow ⋯ Context Menu via createPortal */}
       {typeof document !== "undefined"
@@ -2498,14 +2786,25 @@ export function VaultPage({ defaultApiUrl = "" }: VaultPageProps) {
                         <button
                           type="button"
                           role="menuitem"
-                          className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)] transition-colors cursor-pointer"
+                          disabled={isLocalMode}
+                          className={`flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-left text-[12.5px] font-medium transition-colors ${
+                            isLocalMode
+                              ? "text-[var(--text-tertiary)] opacity-50 cursor-not-allowed"
+                              : "text-[var(--text-primary)] hover:bg-[var(--surface-subtle-hover)] cursor-pointer"
+                          }`}
+                          title={
+                            isLocalMode
+                              ? "Chia sẻ 1 lần chỉ khả dụng ở chế độ Cloud Worker"
+                              : "Chia sẻ 1 lần"
+                          }
                           onClick={() => {
+                            if (isLocalMode) return;
                             setShareAccount(overflowAccount);
                             setOverflowMenu(null);
                           }}
                         >
                           <Share2 className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-                          <span>Chia sẻ 1 lần</span>
+                          <span>Chia sẻ 1 lần{isLocalMode ? " (Cloud)" : ""}</span>
                         </button>
                         <button
                           type="button"

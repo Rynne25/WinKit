@@ -11,6 +11,7 @@ import {
   Loader2,
   Package,
   PackageOpen,
+  Sparkles,
   Wrench,
 } from "lucide-react";
 import type { AppItem } from "../types/contracts";
@@ -35,6 +36,7 @@ interface AppsPageProps {
 const ALL_CATEGORY = "Tất cả";
 
 const CATEGORY_ICONS: Record<string, typeof Package> = {
+  "AI": Sparkles,
   "Trình duyệt": Compass,
   "Văn phòng": FileText,
   "Lập trình": Code2,
@@ -44,7 +46,19 @@ const CATEGORY_ICONS: Record<string, typeof Package> = {
 };
 
 function shortPhrase(text: string): string {
-  return text.split(/[.,;]/)[0]?.trim() ?? text.trim();
+  const trimmed = text.trim();
+  let depth = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")" && depth > 0) {
+      depth -= 1;
+    } else if (depth === 0 && (ch === "." || ch === ";" || ch === ",")) {
+      return trimmed.slice(0, i).trim();
+    }
+  }
+  return trimmed;
 }
 
 export function AppsPage({
@@ -61,6 +75,14 @@ export function AppsPage({
   const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(ALL_CATEGORY);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { [ALL_CATEGORY]: apps.length };
+    for (const app of apps) {
+      counts[app.category] = (counts[app.category] ?? 0) + 1;
+    }
+    return counts;
+  }, [apps]);
 
   const categories = useMemo(() => {
     const uniq = Array.from(new Set(apps.map((a) => a.category)));
@@ -130,6 +152,8 @@ export function AppsPage({
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Nhóm phần mềm">
           {categories.map((cat) => {
             const active = category === cat;
+            const PillIcon = cat === ALL_CATEGORY ? Package : (CATEGORY_ICONS[cat] || Package);
+            const count = categoryCounts[cat] ?? 0;
             return (
               <button
                 key={cat}
@@ -137,7 +161,7 @@ export function AppsPage({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setCategory(cat)}
-                className={`filter-pill relative overflow-hidden !border-transparent ${
+                className={`filter-pill relative overflow-hidden !border-transparent inline-flex items-center gap-1.5 ${
                   active ? "!bg-transparent !text-[var(--accent-fg)]" : ""
                 }`}
               >
@@ -153,7 +177,17 @@ export function AppsPage({
                     className="pointer-events-none absolute inset-0 rounded-[var(--radius-pill)] bg-[var(--accent-bg)]"
                   />
                 ) : null}
+                <PillIcon className="relative z-10 h-3.5 w-3.5 opacity-80" strokeWidth={1.75} aria-hidden="true" />
                 <span className="relative z-10">{cat}</span>
+                <span
+                  className={`relative z-10 text-[10.5px] font-medium tabular-nums px-1.5 py-0 rounded-full leading-4 ${
+                    active
+                      ? "bg-[color-mix(in_srgb,var(--accent-fg)_18%,transparent)] text-[var(--accent-fg)]"
+                      : "bg-[var(--surface-subtle)] text-[var(--text-tertiary)]"
+                  }`}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}

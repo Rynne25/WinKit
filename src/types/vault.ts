@@ -1,5 +1,7 @@
 export type VaultAccountStatus = "live" | "check" | "die";
 
+export type VaultMode = "local" | "remote";
+
 export type VaultServiceType =
   | "google"
   | "roblox"
@@ -157,6 +159,8 @@ export interface VaultSessionStatus {
   autoLockSeconds: number;
   hasCookie?: boolean;
   sessionExpiresAt?: number | null;
+  mode: VaultMode;
+  hasLocalVault: boolean;
 }
 
 export interface VaultListAccountsResult {

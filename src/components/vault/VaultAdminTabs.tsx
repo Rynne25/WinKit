@@ -996,7 +996,7 @@ export function VaultDuplicatesTab({
                     <span className="font-mono text-[12.5px] text-[var(--text-primary)] px-2 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
                       {group.keyMasked}
                     </span>
-                    <span className="text-[12px] text-[var(--text-tertiary)]">
+                    <span className="text-[12px] text-[var(--text-tertiary)] tabular-nums">
                       {members.length || group.accountIds.length} bản ghi
                     </span>
                   </div>
@@ -1022,77 +1022,76 @@ export function VaultDuplicatesTab({
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                     {members.map((acc) => {
                       const stMeta = ACCOUNT_STATUS_META[acc.status];
-                      const highlightBox = (diff: boolean) =>
-                        diff
-                          ? {
-                              backgroundColor: "var(--status-warning-bg)",
-                              borderColor: "var(--status-warning-border)",
-                            }
-                          : undefined;
+                      const diffPill = (
+                        <span
+                          className="inline-flex items-center px-1.5 py-[1px] rounded text-[10px] font-medium shrink-0"
+                          style={{
+                            backgroundColor: "var(--status-warning-bg)",
+                            color: "var(--status-warning-fg)",
+                            border: "1px solid var(--status-warning-border)",
+                          }}
+                        >
+                          Khác biệt
+                        </span>
+                      );
+
                       return (
                         <div
                           key={acc.id}
-                          className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 flex flex-col gap-2.5"
+                          className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5 flex flex-col gap-3"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-[13.5px] font-semibold truncate">
+                              <div className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
                                 {acc.email}
                               </div>
-                              <div className="text-[11.5px] text-[var(--text-tertiary)]">
+                              <div className="text-[11.5px] text-[var(--text-tertiary)] tabular-nums mt-0.5">
                                 Cập nhật: {formatViTime(acc.updatedAt)}
                               </div>
                             </div>
-                            <div
-                              className="rounded-full"
-                              style={hasStatusDiff ? highlightBox(true) : undefined}
-                            >
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {hasStatusDiff ? diffPill : null}
                               <StatusBadge tone={stMeta.tone} label={stMeta.label} />
                             </div>
                           </div>
 
-                          <div className="space-y-1.5 text-[12px]">
-                            <div
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-transparent"
-                              style={highlightBox(hasServiceDiff)}
-                            >
-                              <span className="text-[var(--text-tertiary)]">Dịch vụ</span>
-                              <span className="font-medium truncate">
-                                {acc.otp.issuer || SERVICE_TYPE_LABELS[acc.serviceType]}
-                              </span>
+                          <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2.5 text-[12px]">
+                            <div className="flex items-center gap-1.5 text-[var(--text-tertiary)]">
+                              <span>Dịch vụ</span>
+                              {hasServiceDiff ? diffPill : null}
                             </div>
-                            <div
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-transparent"
-                              style={highlightBox(hasPassDiff)}
-                            >
-                              <span className="text-[var(--text-tertiary)]">Mật khẩu</span>
-                              <span className="font-mono">
-                                {acc.password ? `•••• (${acc.password.length} ký tự)` : "Trống"}
-                              </span>
+                            <div className="text-right font-medium text-[var(--text-primary)] truncate">
+                              {acc.otp.issuer || SERVICE_TYPE_LABELS[acc.serviceType]}
                             </div>
-                            <div
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-transparent"
-                              style={highlightBox(hasSecretDiff)}
-                            >
-                              <span className="text-[var(--text-tertiary)]">Secret 2FA</span>
-                              <span className="font-mono">
-                                {acc.cleanSecret
-                                  ? `••••${acc.cleanSecret.slice(-4)}`
-                                  : "Không có"}
-                              </span>
+
+                            <div className="flex items-center gap-1.5 text-[var(--text-tertiary)]">
+                              <span>Mật khẩu</span>
+                              {hasPassDiff ? diffPill : null}
                             </div>
-                            <div
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-transparent"
-                              style={highlightBox(hasNoteDiff)}
-                            >
-                              <span className="text-[var(--text-tertiary)]">Ghi chú</span>
-                              <span className="truncate max-w-[160px] text-[var(--text-secondary)]">
-                                {acc.note || "—"}
-                              </span>
+                            <div className="text-right font-mono text-[var(--text-primary)] truncate tabular-nums">
+                              {acc.password ? `•••• (${acc.password.length} ký tự)` : "Trống"}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-[var(--text-tertiary)]">
+                              <span>Secret 2FA</span>
+                              {hasSecretDiff ? diffPill : null}
+                            </div>
+                            <div className="text-right font-mono text-[var(--text-primary)] truncate">
+                              {acc.cleanSecret
+                                ? `••••${acc.cleanSecret.slice(-4)}`
+                                : "Không có"}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-[var(--text-tertiary)]">
+                              <span>Ghi chú</span>
+                              {hasNoteDiff ? diffPill : null}
+                            </div>
+                            <div className="text-right text-[var(--text-secondary)] truncate">
+                              {acc.note || "—"}
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--border-subtle)] mt-auto">
+                          <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-[var(--border-subtle)] mt-auto">
                             <button
                               type="button"
                               className="btn-ghost !h-7 !px-2 !text-[12px]"
@@ -1404,8 +1403,12 @@ export function VaultTrashTab({
             </button>
             <button
               type="button"
-              className="btn-primary !h-8 !px-3"
-              style={{ backgroundColor: "#dc2626", color: "#fff", borderColor: "transparent" }}
+              className="btn-secondary !h-8 !px-3"
+              style={{
+                backgroundColor: "var(--status-error-bg)",
+                color: "var(--status-error-fg)",
+                borderColor: "var(--status-error-border)",
+              }}
               disabled={busy}
               onClick={() => void executeHardDelete()}
             >

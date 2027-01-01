@@ -81,6 +81,22 @@ export function App() {
     }
   }, [activePage]);
 
+  useEffect(() => {
+    if (jobs.items.length === 0 && jobs.open) {
+      jobs.closeDrawer();
+    }
+    // Intentionally triggers only on tab change so manual bubble/sidebar clicks when empty still open the popup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePage]);
+
+  const handleToggleJobsPopup = useCallback(() => {
+    if (jobs.open && !jobs.collapsed) {
+      jobs.toggleCollapsed();
+    } else {
+      jobs.expandDrawer();
+    }
+  }, [jobs.open, jobs.collapsed, jobs.toggleCollapsed, jobs.expandDrawer]);
+
   // Preview mode URL params (?page=...&drawer=1&modal=1) are compiled out in production builds.
   useEffect(() => {
     if (!isPreviewMode()) return;
@@ -220,7 +236,10 @@ export function App() {
               activePage={activePage}
               onSelectPage={setActivePage}
               runningJobsCount={jobs.runningCount}
-              onOpenJobs={jobs.expandDrawer}
+              errorJobsCount={jobs.errorCount}
+              totalJobsCount={jobs.items.length}
+              jobsOpen={jobs.open && !jobs.collapsed}
+              onOpenJobs={handleToggleJobsPopup}
               catalogVersion={catalogState.catalog.manifest.version}
             />
 
@@ -341,8 +360,10 @@ export function App() {
               open={jobs.open}
               collapsed={jobs.collapsed}
               onToggleCollapsed={jobs.toggleCollapsed}
+              onOpenBubble={jobs.expandDrawer}
               onClearCompleted={jobs.clearCompleted}
               onClose={jobs.closeDrawer}
+              modalOpen={pendingTweaks !== null}
             />
           </div>
         )}
